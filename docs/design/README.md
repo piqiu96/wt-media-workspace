@@ -22,7 +22,7 @@
 
 原型源码统一由 [Cloud web/example](https://github.com/piqiu96/wt-media-cloud/tree/main/web/example) 维护。保留已确认的交互结果，新原型与正在修改的页面逐步引用正式公共组件。文档与正式产品来源使用本仓相对链接。
 
-内容运营现统一在[发布管理原型](http://127.0.0.1:8768/example/operations/production/materials)：内容生产、发布管理、运营工具共用导航与标准路径；运营概览和旧发布管理已退出，作品与互动暂缓迁移。纯原型工作在既有主题中维护，不新建 CHG。
+内容运营现统一在[发布管理原型](http://127.0.0.1:8768/example/operations/production/materials)：内容生产、发布管理、作品管理、互动管理和运营工具共用导航与标准路径。纯原型工作在既有主题中维护，不新建 CHG。
 
 ## 完成与退出
 
