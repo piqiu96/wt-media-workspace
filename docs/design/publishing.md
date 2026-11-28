@@ -17,7 +17,7 @@
 
 统一原型：内容运营工作台，业务路由为 `/example/operations/production/materials`。预览先启动 Cloud 原型服务，使用启动输出中的实际访问地址，主机和端口以本次启动结果为准。计划、批次、任务分别位于 `/example/operations/publishing/plans`、`/batches`、`/tasks`；图片和模板位于 `/example/operations/tools/images`、`/templates`。旧 `?view=publishing` 仅保留兼容跳转。
 
-源码唯一维护在 [Cloud web/example/proto/publishing-design](https://github.com/piqiu96/wt-media-cloud/tree/main/web/example/proto/publishing-design)。Workspace 不复制运行时代码。菜单包含内容生产、发布管理、运营工具；作品和互动暂缓迁入。成片单选带入快速发布，多选带入批次配置，保留生产数据和原人工评审意见。
+源码唯一维护在 [Cloud web/example/proto/publishing-design](https://github.com/piqiu96/wt-media-cloud/tree/main/web/example/proto/publishing-design)。Workspace 不复制运行时代码。菜单包含内容生产、发布管理、作品管理、互动管理和运营工具。成片单选带入快速发布，多选带入批次配置，保留生产数据和原人工评审意见。
 
 正式页面必须继承已验收原型的布局、交互与视觉；产品规则归 PRD，技术方案归 Engineering Spec。具体引用与一致性验收按[Milestone 页面基线要求](../../delivery/milestones/README.md#页面实施与验收基线)执行，需要调整原型时先由产品负责人裁定。
 

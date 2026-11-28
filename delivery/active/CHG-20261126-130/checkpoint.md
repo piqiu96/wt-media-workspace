@@ -59,3 +59,14 @@
 正确配置最终完整all exit0，/tmp/chg130-empty-intro-final-environment-all.log，挂载前端0.1.0+8214c5c.dirty（仅原型非本人变更），Agent58f8102/Desktop31fd8e1。821包已更新挂载，脚本门禁/登录smoke全部PASS，未冒称本轮额外原生走查。首轮ef构建因执行中提交821，freshness门禁检测Scheduler早于最新提交而exit1，不计PASS；冻结821后从头重建成功。
 
 最新Cloud821 CI run45868739707待结果；此前55 CI已PASS。本轮无新投稿，仍待原整体CHG剩余走查/main合并与最终main组合，不标DONE。当前App为最新821登录页，CUA本轮未调用，无接管等待。
+
+### 交付一实现与重建
+
+- Cloud、Agent、Desktop 与共享 Vue 已接通登录态同步、百度原稿关窗回报、发布进度和本机日志，仍处于 `VERIFYING`。
+- 隔离 MySQL 回写与发布投影通过，Agent 1012 项、Vue 293 项、Desktop 构建和包签名通过。完整重建通过，挂载新版起飞停留在登录页。
+- 下一项验收是运营账号登录后一条新百度任务的真实回报、任务日志窗口及下载耗时。证据见 `evidence/verification.md` 的「交付一」一节。
+
+### 2026-11-29：本地合并
+
+- 用户要求先合并当前四仓本地改动。Cloud 业务 `655e56f`、原型 `a2174371`、Agent `2f8bd3e`、Desktop `3f2e32f` 纳入本地 `main`，合并验证见 `evidence/verification.md`。
+- CHG 保持 `VERIFYING`。运营账号的实机验收仍按上一节执行。文件管理及资源库新方案按评审稿另行交付。

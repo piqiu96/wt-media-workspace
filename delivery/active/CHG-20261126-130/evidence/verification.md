@@ -581,3 +581,114 @@ IAB直接打开本次原aid超30秒、Chrome连接器不可用；改从安装版
 
 
 最终8214c5c正确配置完整all exit0，/tmp/chg130-empty-intro-final-environment-all.log，挂载前端0.1.0+8214c5c.dirty仅非本人原型修改，Agent58f8102/Desktop31fd8e1。全部基础门禁、双端构建、DMG验证、登录smoke和挂载通过。两个真实AI空简介用例通过；旧已发布30未改，没有新增投稿。最新Cloud821 CI run45868739707待结果，当前小调整已交付到运行包，整体CHG继续VERIFYING。
+
+## 2026-11-27 发布任务账号窗口与执行反馈
+
+- Cloud 正式 Vue 工作区差异覆盖账号弹窗读取真实窗口状态、本人开关、窗口归属或状态变化时拦截，以及任务详情的执行记录失败、状态更新和手动恢复。定向测试 4 文件 74 项 PASS，最终 `npm test` 174 文件 1290 项 PASS，`npm run build:desktop` 与 `npm run build:cloud` 均 PASS。桌面任务详情入口复用已有「桌面设置 → 本地日志」，选择本机执行服务来源。此次验证未重新安装桌面包、操作真实窗口或执行投稿。
+- 源码核对：模板封面在配置阶段由 Cloud 渲染并保存，Agent 领取时先下载和校验小文件，再下载视频。短期签名失效、模板渲染超时、平台生成／处理封面是不同的等待点，截图没有任务 ID 或错误反馈，本次未定位本次卡点，也未执行云端对象删除。任务可见时间线仍使用既有阶段，上传视频、等待平台处理、上传双封面的细分阶段尚无独立回报。
+
+## 2026-11-28 任务 31 成片下载性能核查
+
+- 正式记录：尝试 83 的 `preparing` 至 `ready` 用时 28 分 34 秒。成片 168 的对象引用、大小 53,255,218 字节、SHA-256 均与该尝试的冻结输入匹配。原尝试未记录逐文件传输计时，无法回溯当时的链路吞吐或把全部准备耗时归给下载。
+- 现有 `download_verified` 以同样大小数据走本机 HTTPS、边读边计算 SHA-256 并写盘，三次 0.110 / 0.086 / 0.094 秒，均通过完整性校验。用同一函数及任务原成片的只读签名重新实测，默认系统网络的首字节为 0.314 秒，70.043 秒采样截止时收到 27,786,713 字节（0.38 MiB/s），本轮截止前未下载完整。只读对照中，直连单连接 45.016 秒收到 49,036,761 字节（1.04 MiB/s）；默认网络的 4 路不重叠 Range 请求均返回正确的 206 区间，15.587 秒读完 53,255,218 字节（3.26 MiB/s）。分段试验仅测传输与区间校验，未执行生产落盘及整文件 SHA-256 校验。样本说明当前单连接吞吐偏低及分段有收益，无法还原任务 31 当时的网络状态。
+- 源码核对：发布准备独立串行下载，失败丢弃本次未完成文件；素材下载已有分段与续传。发布执行历史只保存粗粒度阶段；目前本机日志入口打开通用查看页，`task.log` 只收 runner 日志，百度适配器的细节在 `agent.log`，现有日志均未给出成片下载字节进度。本次只读核查，未改运行时代码、代理或任务状态，临时传输数据已清理。
+
+## 2026-11-28 发布成片分段下载与桌面包
+
+- Agent ≥32 MiB 对象改四路有界 Range，首片从 0 发 Range，逐片校验响应区间和总长度，全部完成后校验整文件 SHA-256。对端忽略 Range 时回退单连接。失败清理临时文件，保留原目标，沿用原授权与超时。Agent `bash scripts/test.sh` 1007 项 PASS，`git diff --check` PASS。
+- 用任务 31 的原对象签名、53,255,218 字节、原冻结 SHA-256 调用修改后的 `download_verified`。完整下载、写盘及校验耗时 2.112 秒（24.05 MiB/s）；落盘摘要独立复核一致。本次测量未提交稿件，下载耗时受网络影响。
+- 桌面构建复用前端 `0.1.0+b2b019f.dirty`，重新封装 Agent。DMG 校验 PASS，原挂载忙后使用独立挂载路径，启动的桌面壳来自新包。挂载 sidecar SHA-256 `a10fc9339cf92595f56e06423efc7a74ed5320c1b2a5a39b7de158c780e8e744`，隔离运行 `/healthz` HTTP 200。用户以运营账号登录后由桌面壳启动正式 Agent，真实新任务由用户复验。
+- 用户要求从当前源码重新构建后，2026-11-28 00:58 前端、Agent、桌面壳与 DMG 全量重新构建并通过镜像校验（`/tmp/wt-desktop-kit-rebuild.OwBIO0`）。重新挂载并启动，确认 :8765 的实际进程来自新挂载包，包内分段下载代码存在，挂载的 Agent SHA-256 与最终构建一致（`79f3b34f708d27062cbe23a4604ea098b866f6fd167e03e456b8d0c23489e0ee`）。挂载 Agent 隔离健康检查及 BitBrowser 状态通过，Cloud 健康检查通过。切换前发布队列为空。
+
+## 2026-11-28 人工关窗与原稿核验恢复
+
+- 任务 31／尝试 83 第 2 代核验在本机 SQLite 为 `active` 且未尝试开窗，BitBrowser 确认原人工窗口运行中。旧版显式关闭被同一核验预留拒绝（409）；该运营账号的串行核验未轮到任务 32，其首轮尚无领取记录。两条均已收到原投稿回执。
+- Agent 仅对显式关闭放行未开窗的核验预留，发布占用、互斥锁内操作及 `possible_open` 继续拒绝。恢复 `active` 并实际读到结果时照常回报，从 `possible_open` 恢复时仅释放已确认关闭的现场。新增定向回归，Agent 全量 1009 项 PASS（`/tmp/wt-agent-profile-close-tests.qh0kyr`）。
+- 修复版 DMG 构建和镜像校验 PASS（`/tmp/wt-desktop-profile-close.kux1Kg`），Agent SHA-256 `e23e7ab7cec204680434e53a0b17480cb99208ada24f5eceb9f208dd27044808`。切换前确认无在途发布。新版 Agent 使用原核验日志调用本机关闭接口得到 HTTP 200，随后 BitBrowser 只读端口确认任务 31 原窗口已关闭。已挂载并启动新版桌面端。
+- 挂载的 Agent 隔离健康检查 PASS，BitBrowser 为 normal。正式桌面 Agent 等待运营登录启动。末次 Cloud 读回仍为 31／第 2 代待回报、32／第 0 代待领取，均无公开作品关联。
+
+## 2026-11-28：已受理原稿的人工检验恢复
+
+- 正式发布任务仍为 `reviewing`。自动核验因可恢复的读取/公开证据阻塞或原稿查询耗尽而结束时，桌面端任务操作出现「人工检验」。发起后页面按「执行中／原稿核验」显示，阻止重复点击，通过原尝试与原回执重新查 API。核验说明显示查询、浏览器核验、窗口关闭确认和回报。已知平台拒绝或原稿不公开按原结果提示，无需引导重复检验。
+- 新 Agent 在提供方声明能力后才使用 `untouched`。窗口处于打开状态时，纯 API 观察可回报；确需浏览器而窗口已打开时报告阻塞并释放本轮预留。已尝试开窗仍须证明自有窗口关闭。等待人工领取核验超过两分钟且没有在途预留时恢复入口；24 小时自动核验截止继续有效。
+- 定向隔离 MySQL `TestLiveManualPublicCheckReusesOriginalAttempt` PASS，覆盖单窗口容量下另一 Profile 继续领取、非本人拒绝、重复触发合并、复用原尝试和回执、成功读取审核状态后恢复轮询。Go 发布与 Cloud-Agent 包 PASS，前端全量 174 文件 1291 项 PASS，Agent 全量 1011 项 PASS，Workspace 契约映射校验 PASS。
+- macOS Apple Silicon 本地包 `起飞_0.1.0-local.d0496a566e_aarch64.dmg` 已完成构建及镜像校验。DMG SHA-256 `1e75761a62a3a988b9242718fa7a63dccc8d6684d526c50fe14b358d9e947b4d`，Sidecar SHA-256 `beddc0c5955c6ca2043f8db191515ef1ee90f9d3374d95cd5e367201bcba0ad4`。目标环境启用此组合需要更新 Cloud 并应用 `20261128_121_publication_check_recovery.sql`。本轮未切换在运行的 Cloud 或验收包，未操作真实账号或触发投稿。
+
+## 2026-11-28 20:31–20:34：人工检验环境重建
+
+- 原 `/tmp/chg130-cloud-config` 已不存在。以当前 Cloud 配置复制出本机验收副本 `../.local/m2b/chg130-cloud-config`，仅开启该副本的 B 站发布开关。已登录后通过规则 API 读回 B 站已启用，默认声明为「内容无需标注」。切换前后只读检查同一个 `wt_media_cloud`，无提交中任务，原有一条排队与一条审核中任务。
+- 使用该副本运行 `python3 scripts/dev/local_env.py all --force-restart`，退出码 0，日志 `/tmp/wtmedia-rebuild-20261128.tqzuVm`。迁移 `20261128_121_publication_check_recovery` 已应用，读回 `check_retry_available` 与 `manual_check_requested_at`。Cloud、Worker、Compose Worker、Compose Scheduler、双前端、包资产及管理员登录烟测通过。Cloud-Agent 兼容接口返回 `2026.11.28.1`，人工检验路由未登录请求返回 401，Tauri CORS 预检返回 204 且允许凭证。
+- 基线 Cloud `b2b019f`、Agent `087c026`、Desktop `d0496a5`，从当前工作树打包。DMG 通过镜像校验并重新挂载，运行壳来自本轮验收挂载。包内前端 `0.1.0+b2b019f.dirty`，包含「人工检验」界面代码。DMG SHA-256 `80dfb701012df1edae04c7ea820039e14cf332abb58cfd7cf50ed87d99167099`，挂载 Sidecar SHA-256 `bc5ae928fa3cc6eb290ac7e35ce4a12dd60332cff11b5b77b70eba163afa53f4` 与本轮构建一致。
+- 挂载 Sidecar 用隔离数据目录和端口通过健康、运行时令牌与 BitBrowser 检查。验收结束时正式桌面 Sidecar 仍待运营账号登录启动。本轮未触发真实稿件核验或投稿。
+
+## 2026-11-28：登录重启后的未开窗核验恢复
+
+- 任务 32／原 attempt 84／核验代次 1 占用预约 372。Cloud 同 Profile 互斥拒绝任务 33 的领取，33 无发布尝试。本机持久日志为 `active` 且无窗口端点，BitBrowser 只读检查确认该窗口已打开。替换会话拒绝重放旧读取授权后，旧 Agent 仍要求确认窗口关闭，两个任务因此一直等候。
+- 新 Agent 对支持 `untouched` 的 Cloud 结清从未尝试开窗的旧预约。旧 Cloud 沿用关闭验证，曾尝试开窗的预约保留原关闭证明要求。新增回归覆盖重启、会话拒绝、仍有打开窗口时的原预约释放，验证没有读取稿件或开关窗口。定向 46 项、Agent 全量 1012 项通过（`/tmp/wtmedia-check-recovery-tests.iSoVzM`）。
+- 初次 DMG 校验遇到系统临时资源占用，复用已完成签名的本轮 App 重新制包并校验通过（`/tmp/wtmedia-check-recovery-package.pOLmee`）。挂载与启动通过（`/tmp/wtmedia-check-recovery-launch.gn7B4t`）。DMG SHA-256 `bbcb167e5d451b52ba10511f752e1622913501bd6e48f3638fe61b20d913eb74`，挂载 Sidecar SHA-256 `716736f44985af823bae21c06f3844777e1866f2a7b033e827d6c6fde7f5baf4`。
+- 起飞显示登录页，验收账号的历史测试密码未通过。正等待有效运营账号登录来启动正式 Agent；实际预约释放和原任务后续状态待登录后读回。没有改动任务或预约数据。
+
+## 2026-11-28：运营登录后的真实队列读回
+
+- 正式桌面 Agent 于 21:21:57 监听，BitBrowser 状态正常。21:22:02 任务 32 的原核验预约 372 实际按 `untouched` 释放。21:22:07 任务 33 从排队转为执行中，创建尝试 85，领取同一账号的发布预约 483。任务 32 的原投稿和发布尝试 84 保留。
+- 封面和竖版封面已落地，Agent 启用四路 Range 下载成片 167，冻结长度 108,334,846 字节。Cloud 保持 `preparing` 并收到心跳，本机稀疏临时文件持续写入，21:24:55 实际分配约 22.4 MiB，21:28:02 约 65.0 MiB。该阶段任务 32 等待同一 Profile 的发布预约释放。
+- 从 Cloud 成片预览接口取得同一对象的只读签名，对同一 512 KiB 区间做串行对照。直连和 macOS 默认代理均返回正确 206，耗时分别 10.934 秒和 12.222 秒，分别约 46.8 和 41.9 KiB/s。此次慢点为对象响应体传输，直连小样本也慢。未切换系统网络、干预预约或重复发起任务。
+- 任务 33 成片最终写入时间 21:33:46，下载窗口约 10 分 52 秒。21:35:18 开始提交，21:35:23 收到百度投稿 ID `1883109244046176289` 并结清发布预约 483，任务转平台审核中。21:35:56 首轮核验已回报「等待指定作品公开」，下一轮排定 21:40:40。
+- 任务 32 于 21:35:23 重新领取第 2 轮原稿核验，API 无法确认身份后走浏览器兜底。21:35:43 已回报、释放预约 484、状态转已发布并关联作品 18，平台作品 ID `7289746020503986566`。任务 32、33 当时均无未释放预约。
+
+## 2026-11-28 22:04：百度任务 33 人工检验与公开读回
+
+- 只读核对 `audit_logs`、`publication_observation` 和桌面 Agent 任务日志。21:42:08、21:58:37 两次「人工检验」请求分别对应代次 3 和 5，先走本机 API，身份未确认后走浏览器兜底，分别于 21:42:22 和 21:58:49 回报 `reviewing`。回报记录确认原账号及原稿链接，未确认完整匿名公开证据。当前日志未细分跳转、媒体、确认内容和时间各项失败原因。
+- 22:02 使用无登录态 Chrome 只读检查原投稿 `1883109244046176289`。原预览链接实际跳转至百度公开作品 `5094554357131490647`。公开页标题等于原尝试 85 冻结文案，现有 Agent 匿名媒体判定脚本成功获取已解码的 120 秒视频及平台 `publish_time`（21:35:21 CST）。独立公开页读回通过，桌面端核验闭环尚未通过。
+- 22:03:51 自动代次 6 的本机 API 仍未确认身份，系统依已用过浏览器兜底的规则停止自动核验。任务原尝试仍为 85，业务状态 `reviewing`、无公开作品 ID、`check_retry_available=1`、无待执行人工请求。未改任务状态或触发投稿。
+
+## 2026-11-28 22:14：任务 33 百度公开标题尾空格修复
+
+- 旧包 22:11:34 收到第三次人工请求，22:11:43 代次 7 回报仍为 `reviewing`。逐字符对照原尝试 85 冻结文案与原投稿跳转公开作品的标题，冻结文案为 30 字符，尾部多一个 ASCII 空格，公开页为 29 字符。旧版 `verify_public_metadata` 用实际标题严格比较冻结标题，用真实字段复现返回 `None`，只移除冻结尾空格即返回平台时间。
+- 仅在 Agent 百度公开证据比较中剔除预期标题末尾的 ASCII 空格。定向回归覆盖尾空格可匹配、内部多空格仍不匹配，既有 ID、媒体和时间错误用例保留。Agent 全量 `unittest` 1012 项通过，`git diff --check` 通过。
+- 从原投稿链接只读解析真实公开作品 `5094554357131490647`，调用修正后 `_anonymous_proof`，以任务 33 的完整冻结文案在无登录态浏览器验证实际媒体，返回 `2026-11-28T21:35:21+08:00`。
+- 桌面 DMG 从当前工作树重新构建，镜像验证、挂载版本核对和启动通过。DMG SHA-256 `e200123fb4cd1fbedea176d6138fa5aba8aaed8fcc07d20eb8d2ee62c7abb5d4`，包内 Sidecar SHA-256 `ac1ef9b18eddee29759f7cd7532499840835752417e4e25c00311a8354ee654c`。新包启动至登录页，尚待运营账号登录并由正式桌面 Agent 回报。未直接修改任务状态或重新投稿。
+
+## 2026-11-28 22:24：百度任务 33 稿件列表实际字段
+
+- 用原 Profile 的浏览器登录态以 GET 读取 `/pcui/article/lists`，核对原账号 UID 后按 `article_id=1883109244046176289` 精确匹配。真实行返回 `status=publish`、`is_published=1`、`nid=5094554357131490647`、`share_url=https://mbd.baidu.com/newspage/data/videolanding?nid=sv_5094554357131490647`，`publish_time` 与 `publish_at` 均为 `2026-11-28 21:35:54`，与创作者后台截图时间一致。`url` 是原稿预览地址，`share_url` 与此前独立读回的公开作品地址完全一致。`first_storage_time=1795872921` 等于此前公开页元数据的时间戳，与后台发布时间相差 33 秒。
+- 本机非浏览器接口使用现有 Profile 请求环境仍返回登录过期，稿件列表拒绝读取；原 Profile 内同接口读回成功，两次临时诊断窗口均已关闭。未更改任务或提交稿件，本次读回不依赖播放视频。
+
+## 2026-11-28 22:30：百度原稿按投稿 ID 单条查询
+
+- 从百度创作者后台前端已加载脚本发现 `getAuditinfo` 指向 `/pcui/article/auditinfodetail`。通过原 Profile 登录态核对原账号后，实际 `GET /pcui/article/auditinfodetail?article_id=1883109244046176289` 返回 HTTP 200／`errno=0`，无需分页。响应 `data.id` 为投稿 `1883109244046176289`，`data.article_id` 与 `data.nid` 均为公开作品 `5094554357131490647`，`status=publish`、`is_published=1`。`publish_at=2026-11-28 21:35:54` 与创作者后台和列表发布时间一致，详情 `publish_time=2026-11-28 21:35:21`。
+- 详情响应无 `share_url`。其 `url` 是包含精确投稿 ID 的百度预览链接，升级 HTTPS 后 GET 并禁止自动跟随重定向，实际返回 HTTP 302，`Location` 是同一 `nid` 的公开作品地址。无需打开播放器。对照 `GET /builder/author/article/getArticleInfo?id=1883109244046176289` 返回 `errno=0` 但无数据，`/pcui/article/edit` 的只读请求本次未取得可用结果。诊断窗口均已关闭，无运行时代码或任务状态改动。
+
+## 2026-11-28 22:36：百度核验改为按投稿 ID 直查详情
+
+- Agent 原稿核验只读取 `auditinfodetail`。本机接口和原账号浏览器使用同一响应解析，按 `data.id` 绑定原投稿，联合 `status`／`is_published` 解析平台状态，保存 `nid` 与 `publish_at`。详情未提供公开链接时，只读取原预览地址的 HTTP 重定向头，核对其公开作品 ID。百度列表分页、匿名上下文、视频加载及标题逐字比较已从核验路径移除。沿用现有 Cloud 回报字段及安全关闭结算。
+- 新 `BaiduPublicationChecker` 对任务 33 原投稿进行真实只读验证，本机身份校验未通过，浏览器使用同一详情 API 兜底，返回 `published`、原投稿 `1883109244046176289`、作品 `5094554357131490647` 和 `2026-11-28T21:35:54+08:00`，诊断窗口确认关闭。该诊断未写任务状态。
+- Agent 全量 `unittest` 1008 项通过。定向覆盖原账号与投稿 ID、状态字段冲突、`publish_at` 时间、浏览器只调用详情与原预览 HTTP GET、跳转作品 ID 不符和原窗口不动的本机成功路径。`git diff --check` 通过。
+- Cloud 发布与 Cloud-Agent 包测试通过。桌面包构建、镜像校验、挂载版本核对及启动通过。DMG SHA-256 `0ccbc3b1ebf744715445793339f6c0f4b7f7e54dbff852ffe31fff0476be832a`，包内 Sidecar SHA-256 `cbb04e22c23937484c35a8f16df92bb202bfe90ef22a4caf790a8398ec7f2711`。22:38 新版桌面端处于登录页，任务 33 在 Cloud 仍为核验暂停且可人工检验。真实 Agent 回报待运营账号登录后验证。
+- Chrome 隔离的百度发布浏览器套件 44 项通过，包括新详情路径复用原浏览器上下文、关闭专用页并保留编辑页的回归。
+- 正式新版 Agent 登录后，任务 33 代次 9 于 22:46:43 开始本机 API，22:46:45 以 `api_fallback_reason=identity` 进入浏览器，22:46:53 回报并结算 `closed`。Cloud 同时读回 `published`，原 attempt 85，公开作品 `5094554357131490647`，BitBrowser 只读确认原窗口已关闭。复用同一配置独立测试本机 HTTP，身份接口返回 HTTP 200、业务 `status.code=202006`，Agent 判为 `expired`；直接请求稿件详情同样返回 HTTP 200 但业务 `errno=20040001` 和登录相关提示，无匹配原稿数据。正式核验按身份门槛在访问详情前切换浏览器。
+- 追加检查任务 33 原 Profile 的本机 Cookie 来源。BitBrowser `/browser/detail` 的 `cookie` 数组返回 67 项，符合当前传输对象结构，但 `baidu.com` 及其子域条目为 0。以同一原配置复测，在 curl 出站头仅收集 Cookie 名称计数，身份接口和原稿详情接口的实际 Cookie 项均为 0，分别复现 `202006` 和 `20040001`。Profile 窗口在本次只读复测期间关闭，没有输出或保存 Cookie 值。该证据定位到关闭窗口时当前配置读取路径无百度登录 Cookie。
+
+### 任务 33 的 Cookie 来源对照
+
+- 原投稿 `1883109244046176289` 绑定的窗口 ID 与 `/browser/detail` 返回一致。打开原窗口后，通过浏览器会话查得的百度 UID 与原发布账号一致。开窗前、开窗时和关窗后，窗口详情的 `cookie` 字段均返回 67 项，其中百度域名及其子域均为 0 项。配置返回 `syncCookies=true`、`clearCookiesBeforeLaunch=false`。
+- 同一窗口的 Chromium 会话针对百度身份和稿件详情地址读到 22 项百度 Cookie，包含 `BDUSS`。将这份会话 Cookie 仅在进程内存中交给现有本机 HTTP 客户端，关闭并确认原窗口已退出后，从本机直连复测。百度身份查询成功且 UID 匹配，`auditinfodetail` 按原投稿 ID 返回 `publish`。Cookie 值未输出或持久化，未改写任务状态。
+- 比特浏览器[官方窗口接口文档](https://doc2.bitbrowser.cn/jiekou/liu-lan-qi-jie-kou.html)将 `POST /browser/cookies/get` 定义为读取已打开窗口的实时 Cookie，参数为 `browserId`。原 Profile 按该契约实测，开窗前、开窗时和关窗后均收到成功响应但数据为空。当前环境未验证出能在关窗状态读回实时百度会话的官方接口，`/browser/cookies/get` 在开窗时返回空的内部原因也未查明。
+- 当前 Agent 的 `clients/bitbrowser/client.py::read_request_environment` 取 `/browser/detail` 配置字段，`services/browser/http.py::ProfileHttpSession` 按域名及有效期装载。实测问题发生在 Cookie 来源，详情响应在进入 HTTP 过滤前就没有百度条目。正式核验因此在身份步骤进入浏览器兜底，独立只读复测确认正确会话可经本机 HTTP 在关窗状态完成核验。本次对照沿用同一 Agent 工作区实现。
+- 联网核对比特浏览器供应方公告，并从本机应用 `Info.plist` 读取版本 `7.0.8`。[7.0.7 更新日志](https://www.bitbrowser.net/hk/updatelog/bitbrowser-7.0.7-upgrade-log)明确 `/browser/cookies/get` 在窗口关闭后清空自身 Cookie 缓存。[7.1.0 更新日志](https://www.bitbrowser.cn/updatelog/bitbrowser-7.1.0-upgrade-log)提到改善部分标签页和 Cookie 不同步问题，未说明开窗时接口返回空的具体触发条件，也未承诺通过窗口配置详情离线读取实时会话。现有证据可以解释接口关窗后的限制，开窗时的空响应仍未定因。本次未升级客户端或修改窗口配置。
+
+## 交付一：登录态同步与关窗核验、发布进度与本机日志
+
+- 隔离 MySQL `TestMySQLCheckAndMetadataSettlement` 通过。用合成凭证验证当前检查操作只更新账号的 `active_cookie` 和 `cookie_updated_at`，保留原凭证及独立编辑的资料；重复、旧操作和换绑后的迟到结果仍被拒绝。
+- 隔离 MySQL `TestLiveBaiduWindowFreeCheckProjectsPublishedWork` 通过。原回执核验以 `untouched`、`scene_closed=false` 回报，Cloud 释放本轮预留，并读回已发布、关联作品、平台作品 ID、链接与发布时间。终态随后允许清理任务日志。仅创建隔离测试数据，未产生平台投稿。
+- Agent `bash scripts/test.sh` 共 1012 项通过，覆盖本机密文重开、账号和平台隔离、换绑、过期、限流时保留缓存、复用原已开窗口时不关窗、跨次追加及在途日志保护。共享 Vue 37 个测试文件共 293 项通过。浏览器以测试数据运行独立日志页面，验证按游标增量读取、WARN 橙色、ERROR 红色、上滚后保持位置和「回到底部」。该测试使用模拟原生桥，未操作真实任务日志窗口。
+- Cloud 定向测试、Desktop `cargo check --locked`、四仓 diff 检查和 Workspace 契约校验通过。`scripts/wt.py chg verify` 已通过各仓测试，最后的独立运行检查在交接后执行，桌面停留登录页时未拉起 Sidecar，因此该命令整体仍为失败。完整环境重建流程在交接前通过 Cloud、Agent、BitBrowser、前端、登录和安装包门禁，并核对挂载后应用版本。
+- 保留原本机 Cloud 配置及数据库，执行 `scripts/dev/local_env.py all --force-restart`，返回 0。运行中 Cloud 契约为 `2026.11.28.2`。macOS 安装镜像 `起飞_0.1.0-local.d0496a566e.dirty_aarch64.dmg` SHA-256 `a3d674088e76a134aa7bafcb4d30b3016088801f796f7147af767dfa8b5face8`，最终签名后的 Sidecar SHA-256 `8a5871dd3294750d8efd0de13f84f51c566c942fcb7218c3b60d3c9fdf15ab70`。从新镜像启动后，辅助功能树读回 `tauri://localhost/login` 和新版本号。
+- 待实机验收：运营账号登录后以新任务观察「检查并同步」与系统钥匙串、原稿核验及任务详情的原生日志窗口；记录真实下载耗时。既有任务 33 已完成旧链路回报，本轮未重放或修改该任务。
+
+## 2026-11-29：本地合并验证
+
+- Cloud `go test ./...`、共用前端 `npm test -- --maxWorkers 2`（174 个文件、1,295 项）、Cloud 与 Desktop 前端构建通过。首次共用前端测试在其他编译并行时遇到一项导入检查超时，复跑全套通过。
+- 本机 MySQL 六项定向验证通过，覆盖百度无需开窗的回报结算、人工核验、自动核验兜底、成片查询与执行快照、账号检查同步。数据写入临时库、临时表或回滚事务。
+- Agent `scripts/test.sh` 1,012 项通过。Desktop `scripts/test.sh` 561 项 Rust 测试通过、6 项按仓库配置忽略，配套脚本测试通过。Workspace 220 项通过，Cloud API 版本登记与文件接口定义对齐为 `2026.11.29.1`。
+- 原型构建和全量浏览器回归 123 项通过。独立浏览器会话验证外部作品、复刻降量、批次回链、评论深链与多作品互动，使用原型数据。
