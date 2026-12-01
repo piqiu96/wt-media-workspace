@@ -18,6 +18,7 @@
 | 作品观察与爆款复刻 | [作品管理](works.md) |
 | 主动互动与评论处理 | [互动管理](interaction.md) |
 | 内容挖掘与逐页评审 | [内容挖掘](content-mining.md) |
+| 内容发现、挖掘与发布的提示词 | [推荐场景与提示词模板](ai-prompt-templates.md) |
 | 已确认内容生产的阅读入口 | [内容生产导航](content-production.md)（仅导航，不重新打开已确认设计） |
 
 原型源码统一由 [Cloud web/example](https://github.com/piqiu96/wt-media-cloud/tree/main/web/example) 维护。保留已确认的交互结果，新原型与正在修改的页面逐步引用正式公共组件。文档与正式产品来源使用本仓相对链接。
