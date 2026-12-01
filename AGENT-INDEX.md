@@ -127,6 +127,12 @@ Workspace 不复制运行仓局部规则。
 
 ## 5. Delivery 与跨仓执行
 
+研发交付目标架构与治理路线见：
+- [WT Media 多仓研发交付与发布治理方案 V1](docs/engineering/specs/wt-engineering-delivery-governance.md)
+- [WT Media 四仓治理清障与演进路线图 V1](docs/engineering/specs/repository-governance-roadmap.md)
+
+这两份文档定义目标设计和治理优先级，不代表所有目标命令/机制已经落地。实施完成前，实际可用行为仍以当前脚本和本节现行规则为准；不得按尚未实现的目标命令假定系统已有能力。
+
 ### 状态词汇
 
 CHG 状态为 `DISCUSSION / PLANNED / IMPLEMENTING / VERIFYING / DONE / SUPERSEDED`。与早期四词的映射：`ACTIVE` → `IMPLEMENTING` 或 `VERIFYING`；`REVIEW` → `VERIFYING`；`CLOSED` → `DONE`。正式词表以 `delivery/MASTER_IMPLEMENTATION_PLAN.md` §3 与 `scripts/verify/verify_product_master_alignment.py` 为准；Active 记录只能是 `IMPLEMENTING` 或 `VERIFYING`。
