@@ -2,6 +2,8 @@
 .ai/CURRENT_CONTEXT.md
 .ai/WORK_STATE.md
 .worktrees/
+.wt/
+
 *.log
 __pycache__/
 .DS_Store
