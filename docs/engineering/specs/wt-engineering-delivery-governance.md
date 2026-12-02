@@ -109,6 +109,8 @@ Worktree Manager 必须：
 - 同一 Git 仓库的同一分支不能同时被两个 Worktree checkout；每个 CHG 使用自己的分支。
 - Worktree 删除前必须确认变更已提交、已备份或用户明确授权丢弃。
 
+已落地的 CHG CLI 用法以根 `README.md` 为准。任务路径回执仅在拓扑、Git 身份和授权范围一致时可用。建树意图先于 Git 操作保存。若进程在第二仓之前中断，下次启动核对已创建的树并按固定基线补齐。清理需要 `origin/main` 上的 DONE 归档及逐仓祖先校验，保留本地分支以便单独审阅。
+
 ## 5. CHG 生命周期
 
 正式状态沿用现有状态词：DISCUSSION / PLANNED / IMPLEMENTING / VERIFYING / DONE / SUPERSEDED。
@@ -221,6 +223,8 @@ CLI 执行需要使用非交互模式、JSON 事件输出和 Session resume。�
 - 进程退出则检查 Session、Git、执行事件和外部副作用，再恢复原 Session 或启动新执行；
 - 恢复前核对 Worktree 路径、Git HEAD、dirty state、锁和最近阶段；
 - 不确定的外部操作必须先核实结果，不能盲目重放。
+
+首版每个回合显式发起，默认两槽，满额时拒绝并提示重试。CLI 与 App 使用同一原生 UUID。App 接管由 WT 写入租约协调，交还时需先结束回合并让 App 释放线程。直接在 App 发起的非受管写入属于人工协调范围。共享本机集成服务按环境归属串行使用。
 
 ## 11. .wt 本地运行状态
 

@@ -1,0 +1,444 @@
+from __future__ import annotations
+
+import json
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+import time
+import unittest
+import uuid
+from pathlib import Path
+from unittest.mock import patch
+
+from scripts.dev import local_env
+from scripts.lib.worktrees import WTError, environment_owner, write_receipt
+
+SOURCE = Path(__file__).resolve().parents[1]
+IDS = ("CHG-20261202-201", "CHG-20261202-202", "CHG-20261202-203")
+NAMES = ("wt-media-workspace", "wt-media-cloud", "wt-media-agent", "wt-media-desktop")
+
+CODEX = """\
+import json
+import os
+import sys
+import time
+import uuid
+from pathlib import Path
+
+args = sys.argv[1:]
+cwd = Path.cwd()
+sid = str(uuid.uuid5(uuid.NAMESPACE_URL, str(cwd)))
+assert Path(args[args.index("--cd") + 1]) == cwd
+if args[0] == "queue":
+    assert args[args.index("--thread") + 1] == sid
+    assert "--resume" not in args
+    sys.exit(0)
+assert args[0] == "exec"
+assert args[args.index("--sandbox") + 1] == "workspace-write"
+assert Path(args[args.index("--add-dir") + 1]) == cwd.parent / "wt-media-cloud"
+assert args.count("--add-dir") == 1 and "--last" not in args
+if "resume" in args:
+    assert args[-2] == sid
+prompt = sys.stdin.read()
+def event(kind, **data):
+    print(json.dumps({"type": kind, **data}), flush=True)
+event("thread.started", thread_id=sid)
+if prompt == "hold":
+    barrier = Path(os.environ["WT_TEST_BARRIER"]) / cwd.parent.name
+    deadline = time.monotonic() + 60
+    while not barrier.exists():
+        if time.monotonic() >= deadline:
+            sys.exit("test did not release fake Codex")
+        time.sleep(0.02)
+if prompt == "fail":
+    event("error", message="test transport error")
+    event("turn.failed", error={"message": "test turn failure"})
+    sys.exit(9)
+event("item.completed", item={"type": "agent_message", "text": "native response"})
+event("turn.completed")
+"""
+
+
+class ManagedWTTests(unittest.TestCase):
+    def setUp(self):
+        retained = os.environ.get("WT_NATIVE_ACCEPTANCE_DIR")
+        if self._testMethodName == "test_native_two_task_acceptance" and retained:
+            self.project = Path(tempfile.mkdtemp(prefix="wt-native-", dir=retained)).resolve()
+            print(f"Native acceptance artifacts: {self.project}", flush=True)
+        else:
+            temporary = tempfile.TemporaryDirectory()
+            self.addCleanup(temporary.cleanup)
+            self.project = Path(temporary.name).resolve()
+        self.root = self.project / NAMES[0]
+        self.bin = self.project / "bin"
+        self.bin.mkdir()
+        self.env = {
+            **os.environ, "PATH": f"{self.bin}{os.pathsep}{os.environ['PATH']}",
+            "PYTHONDONTWRITEBYTECODE": "1", "WT_TEST_BARRIER": str(self.project),
+        }
+        self.processes = []
+        self.addCleanup(self.stop_processes)
+        for name in NAMES:
+            repo = self.project / name
+            repo.mkdir()
+            self.git(repo, "init", "-b", "main")
+            self.git(repo, "config", "user.name", "WT Test")
+            self.git(repo, "config", "user.email", "wt@example.test")
+            (repo / ".gitignore").write_text(".wt/\n.ai/\nignored/\n")
+            if repo != self.root:
+                self.commit(repo)
+        shutil.copytree(SOURCE / "scripts", self.root / "scripts", ignore=shutil.ignore_patterns("__pycache__"))
+        shutil.copytree(SOURCE / "bin", self.root / "bin")
+        config = self.root / "config"
+        config.mkdir()
+        (config / "repository-map.yaml").write_text(
+            "schema_version: 1\nrepositories:\n"
+            + "".join(f"  {name.removeprefix('wt-media-')}:\n    path: ../{name}\n" for name in NAMES)
+        )
+        for change_id in IDS:
+            record = self.record(change_id)
+            record.parent.mkdir(parents=True)
+            record.write_text(
+                f"---\nid: {change_id}\nparent: none\nstatus: IMPLEMENTING\n"
+                'depends_on: []\naffected_repos: ["wt-media-workspace", "wt-media-cloud"]\n'
+                f"risk: L\n---\n# {change_id}: test\n\n## Change\n\nFixture.\n\n## Done When\n\nPass.\n"
+            )
+        self.commit(self.root)
+
+    def stop_processes(self):
+        for change_id in IDS:
+            (self.project / change_id).touch()
+        for process in self.processes:
+            if process.poll() is None:
+                process.kill()
+            process.communicate(timeout=10)
+
+    @staticmethod
+    def git(repo, *args):
+        return subprocess.run(["git", "-C", str(repo), *args], capture_output=True, text=True, check=True).stdout.strip()
+
+    def commit(self, repo, upstream=True):
+        self.git(repo, "add", "--all")
+        self.git(repo, "commit", "-qm", "fixture")
+        head = self.git(repo, "rev-parse", "HEAD")
+        if upstream:
+            self.git(repo, "update-ref", "refs/remotes/origin/main", head)
+        return head
+
+    def record(self, change_id):
+        return self.root / "delivery" / "active" / change_id / "change.md"
+
+    def task(self, change_id, name=NAMES[0]):
+        return self.project / ".worktrees" / change_id / name
+
+    def cli(self, *args, workspace=None, success=True):
+        workspace = workspace or self.root
+        result = subprocess.run(
+            [sys.executable, str(workspace / "scripts" / "wt.py"), *args],
+            cwd=workspace, env=self.env, capture_output=True, text=True, timeout=25,
+        )
+        self.assertEqual(result.returncode, 0 if success else 1, result.stdout + result.stderr)
+        return result.stdout + result.stderr
+
+    def launch(self, *args):
+        process = subprocess.Popen(
+            [sys.executable, str(self.root / "scripts" / "wt.py"), *args],
+            cwd=self.root, env=self.env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+        )
+        self.processes.append(process)
+        return process
+
+    def wait_for(self, path):
+        end = time.monotonic() + 20
+        while not path.exists() and time.monotonic() < end:
+            time.sleep(0.04)
+        self.assertTrue(path.exists(), str(path))
+
+    def shim(self, name, body):
+        path = self.bin / name
+        path.write_text(f"#!{sys.executable}\n" + body)
+        path.chmod(0o700)
+        return path
+
+    def test_second_repository_error_keeps_intent_and_retry_uses_pinned_base(self):
+        change_id = IDS[0]
+        git = shutil.which("git")
+        cloud = self.project / NAMES[1]
+        base = self.git(cloud, "rev-parse", "HEAD")
+        shim = self.shim("git", f"""
+import os, sys
+args = sys.argv[1:]
+if "worktree" in args and "add" in args and {str(cloud)!r} in args:
+    sys.exit("injected second repository failure")
+os.execv({git!r}, [{git!r}, *args])
+""")
+        self.assertIn("second repository failure", self.cli("chg", "start", change_id, success=False))
+        shim.unlink()
+        self.assertTrue(self.task(change_id).is_dir())
+        self.assertFalse(self.task(change_id, NAMES[1]).exists())
+        (cloud / "remote-update").touch()
+        self.commit(cloud)
+        self.cli("chg", "start", change_id)
+        self.assertEqual(self.git(self.task(change_id, NAMES[1]), "rev-parse", "HEAD"), base)
+        self.assertIn("existing worktrees verified", self.cli("chg", "start", change_id))
+        self.assertEqual(self.git(self.root, "branch", "--show-current"), "main")
+
+    def test_worktree_creation_reconciles_after_parent_is_killed(self):
+        change_id = IDS[0]
+        cloud = self.project / NAMES[1]
+        git = shutil.which("git")
+        started = self.project / "cloud-git-started"
+        release = self.project / change_id
+        shim = self.shim("git", f"""
+import os, sys, time
+from pathlib import Path
+args = sys.argv[1:]
+if "worktree" in args and "add" in args and {str(cloud)!r} in args:
+    Path({str(started)!r}).touch()
+    deadline = time.monotonic() + 60
+    while not Path({str(release)!r}).exists():
+        if time.monotonic() >= deadline:
+            sys.exit("test did not release fake Git")
+        time.sleep(0.02)
+os.execv({git!r}, [{git!r}, *args])
+""")
+        process = self.launch("chg", "start", change_id)
+        try:
+            self.wait_for(started)
+            process.kill()
+            self.assertIn("active WT writer", self.cli("chg", "start", change_id, success=False))
+        finally:
+            release.touch()
+        process.communicate(timeout=12)
+        shim.unlink()
+        self.assertIn("reconciled", self.cli("chg", "start", change_id))
+        self.assertIn("trees=ready", self.cli("status"))
+
+    def test_initializing_git_registration_recovers_missing_checkout_data(self):
+        cloud = self.project / NAMES[1]
+        (cloud / "tracked").write_text("baseline")
+        self.commit(cloud)
+        for change_id, remove_directory in zip(IDS, (False, True)):
+            with self.subTest(remove_directory=remove_directory):
+                task = self.task(change_id, NAMES[1])
+                git = shutil.which("git")
+                shim = self.shim("git", f"""
+import os, shutil, subprocess, sys
+from pathlib import Path
+args = sys.argv[1:]
+if "worktree" in args and "add" in args and {str(task)!r} in args:
+    subprocess.run([{git!r}, *args], check=True)
+    subprocess.run([{git!r}, "-C", {str(cloud)!r}, "worktree", "lock", "--reason", "initializing", {str(task)!r}],
+                   check=True)
+    if {remove_directory!r}:
+        shutil.rmtree({str(task)!r})
+    else:
+        (Path({str(task)!r}) / "tracked").unlink()
+    sys.exit("injected initializing registration")
+os.execv({git!r}, [{git!r}, *args])
+""")
+                self.assertIn("injected initializing registration", self.cli("chg", "start", change_id, success=False))
+                shim.unlink()
+                self.cli("chg", "start", change_id)
+                self.assertEqual((task / "tracked").read_text(), "baseline")
+
+    def test_ref_path_and_head_conflicts_refuse_plan_and_execution(self):
+        change_id = IDS[0]
+        self.git(self.project / NAMES[1], "branch", f"chg/{change_id}")
+        self.assertIn("branch or registered path conflict", self.cli("chg", "start", change_id, "--plan", success=False))
+        self.git(self.project / NAMES[1], "branch", "-d", f"chg/{change_id}")
+        self.task(change_id).parent.mkdir(parents=True)
+        self.assertIn("unowned task directory", self.cli("chg", "start", change_id, success=False))
+        self.task(change_id).parent.rmdir()
+        self.cli("chg", "start", change_id)
+        manifest = self.root / ".wt" / "worktrees" / f"{change_id}.json"
+        data = json.loads(manifest.read_text())
+        cloud = data["repositories"][NAMES[1]]
+        correct_path = cloud["path"]
+        cloud["path"] = str(self.project / NAMES[1])
+        write_receipt(manifest, data)
+        for options in ((), ("--plan",)):
+            error = self.cli("test", "fast", "--repo", NAMES[1], "--change", change_id, *options, success=False)
+            self.assertIn("invalid repository identity", error)
+        cloud["path"] = correct_path
+        write_receipt(manifest, data)
+        task = self.task(change_id, NAMES[1])
+        self.git(task, "switch", "--detach")
+        self.assertIn("branch mismatch", self.cli("chg", "verify", change_id, "--plan", success=False))
+        self.git(task, "switch", f"chg/{change_id}")
+        self.git(task, "checkout", "--orphan", "unrelated")
+        self.git(task, "commit", "--allow-empty", "-qm", "unrelated history")
+        unrelated = self.git(task, "rev-parse", "HEAD")
+        self.git(task, "switch", f"chg/{change_id}")
+        self.git(task, "reset", "--hard", unrelated)
+        self.assertIn("HEAD drift", self.cli("chg", "verify", change_id, "--plan", success=False))
+
+    def test_unstarted_managed_change_cannot_verify_main_checkouts(self):
+        for options in ((), ("--plan",)):
+            self.assertIn("no managed mapping", self.cli("chg", "verify", IDS[0], *options, success=False))
+        self.assertIn(str(self.project / NAMES[1]), self.cli("chg", "verify", IDS[0], "--existing-checkout", "--plan"))
+
+    def test_cleanup_preflight_protects_group_until_all_checks_pass(self):
+        change_id = IDS[0]
+        self.cli("chg", "start", change_id)
+        self.assertIn("still active", self.cli("worktree", "cleanup", change_id, "--plan", success=False))
+        archive = self.root / "delivery" / "completed" / change_id / "change.md"
+        archive.parent.mkdir(parents=True)
+        archive.write_text(self.record(change_id).read_text().replace("IMPLEMENTING", "DONE"))
+        self.record(change_id).unlink()
+        self.commit(self.root)
+        workspace = self.task(change_id)
+        cloud = self.task(change_id, NAMES[1])
+        (workspace / ".ai" / "CURRENT_CONTEXT.md").unlink()
+        unknown = cloud.parent / "unowned"
+        unknown.touch()
+        self.assertIn("unknown entries", self.cli("worktree", "cleanup", change_id, success=False))
+        unknown.unlink()
+        (cloud / "dirty").touch()
+        self.assertIn("dirty or ignored", self.cli("worktree", "cleanup", change_id, success=False))
+        (cloud / "dirty").unlink()
+        (cloud / "ignored").mkdir()
+        (cloud / "ignored" / "artifact").touch()
+        self.assertIn("dirty or ignored", self.cli("worktree", "cleanup", change_id, success=False))
+        shutil.rmtree(cloud / "ignored")
+        (cloud / "unmerged").touch()
+        head = self.commit(cloud, upstream=False)
+        self.assertIn("not merged", self.cli("worktree", "cleanup", change_id, success=False))
+        self.assertTrue(workspace.is_dir())
+        self.git(self.project / NAMES[1], "update-ref", "refs/remotes/origin/main", head)
+        self.git(self.root, "worktree", "lock", str(workspace))
+        for options in ((), ("--plan",)):
+            self.assertIn("Git worktree is locked", self.cli("worktree", "cleanup", change_id, *options, success=False))
+            self.assertTrue(cloud.exists())
+        self.git(self.root, "worktree", "unlock", str(workspace))
+        lease = self.root / ".wt" / "sessions" / f"{change_id}.app.json"
+        write_receipt(lease, {"id": "test", "slot": 1})
+        self.assertIn("writer is active", self.cli("worktree", "cleanup", change_id, "--plan", success=False))
+        lease.unlink()
+        self.cli("worktree", "cleanup", change_id, "--plan")
+        self.assertTrue(workspace.is_dir())
+        receipt = self.root / ".wt" / "worktrees" / f"{change_id}.json"
+        data = json.loads(receipt.read_text())
+        data["phase"] = "removing"
+        write_receipt(receipt, data)
+        shutil.rmtree(cloud)
+        self.cli("worktree", "cleanup", change_id)
+        self.assertFalse(workspace.exists())
+        self.assertNotIn(str(cloud), self.git(self.project / NAMES[1], "worktree", "list"))
+        self.assertEqual(self.git(self.root, "branch", "--show-current"), "main")
+
+    def test_two_processes_limit_and_killed_parent_unknown_exit_then_resume(self):
+        self.shim("codex", CODEX)
+        for change_id in IDS:
+            self.cli("chg", "start", change_id)
+        first, second = IDS[:2]
+        processes = [self.launch("session", "start", change_id, "--prompt", "hold") for change_id in (first, second)]
+        for change_id in (first, second):
+            self.wait_for(self.root / ".wt" / "sessions" / f"{change_id}.json")
+        self.assertIn("active WT writer", self.cli("session", "start", first, "--prompt", "duplicate", success=False))
+        self.assertIn("all 2 WT execution slots", self.cli("session", "start", IDS[2], "--prompt", "third", success=False))
+        processes[0].kill()
+        self.assertIn("active WT writer", self.cli("session", "app", first, success=False))
+        (self.project / first).touch()
+        processes[0].communicate(timeout=12)
+        status = self.cli("session", "status", first)
+        self.assertIn("exit=unknown", status)
+        self.assertIn("writer=idle", status)
+        self.assertIn("turn=completed", self.cli("session", "resume", first, "--checked", "--prompt", "continue")
+                      + self.cli("session", "status", first))
+        self.assertIn("writer=WT process", self.cli("session", "status", second))
+        (self.project / second).touch()
+        stdout, stderr = processes[1].communicate(timeout=12)
+        self.assertEqual(processes[1].returncode, 0, stdout + stderr)
+        self.assertIn("exit=0", self.cli("session", "status", second))
+
+    def test_attempts_app_handoff_and_queue_do_not_imply_delivery(self):
+        self.shim("codex", CODEX)
+        change_id = IDS[0]
+        self.cli("chg", "start", change_id)
+        output = self.cli("session", "start", change_id, "--prompt", "fail", success=False)
+        sid = output.split("Codex thread: ")[1].splitlines()[0]
+        self.assertIn("exit=9", self.cli("session", "status", change_id))
+        self.assertIn("test transport error", output)
+        self.assertIn("test turn failure", output)
+        self.assertIn(f"codex://threads/{sid}", self.cli("session", "app", change_id))
+        self.assertIn("active App writer", self.cli("session", "resume", change_id, "--checked", "--prompt", "resume",
+                                                     success=False))
+        self.cli("session", "send", change_id, "--prompt", "sensitive fixture prompt")
+        status = self.cli("status", "--change", change_id)
+        self.assertIn("queued=True; reply=False; turn=unknown; exit=0", status)
+        self.assertIn("delivery: IMPLEMENTING", status)
+        self.cli("chg", "start", IDS[1])
+        self.assertIn("its Workspace worktree", self.cli("session", "release", change_id, workspace=self.task(IDS[1]),
+                                                       success=False))
+        self.cli("session", "release", change_id)
+        self.assertIn("pass --checked", self.cli("session", "resume", change_id, "--prompt", "continue", success=False))
+        self.assertIn(sid, self.cli("session", "resume", change_id, "--checked", "--prompt", "continue"))
+        for path in (self.root / ".wt" / "attempts" / change_id).iterdir():
+            data = path.read_text()
+            self.assertNotIn("sensitive fixture prompt", data)
+            self.assertNotIn("native response", data)
+
+    def test_unknown_launch_recovery_requires_native_workspace_identity(self):
+        self.shim("codex", CODEX)
+        change_id = IDS[0]
+        self.cli("chg", "start", change_id)
+        attempt = self.root / ".wt" / "attempts" / change_id / "0000.json"
+        write_receipt(attempt, {"queued": True, "exit_code": -9, "execution_id": "interrupted"})
+        self.assertIn("use wt session recover", self.cli("session", "start", change_id, "--prompt", "check", success=False))
+        sid = str(uuid.uuid5(uuid.NAMESPACE_URL, str(self.task(change_id))))
+        native = self.project / "codex-home"
+        self.env["CODEX_HOME"] = str(native)
+        rollout = native / "sessions" / f"rollout-fixture-{sid}.jsonl"
+        rollout.parent.mkdir(parents=True)
+        metadata = {"type": "session_meta", "payload": {"id": sid, "cwd": str(self.task(IDS[1]))}}
+        rollout.write_text(json.dumps(metadata) + "\nprivate native conversation\n")
+        args = ("session", "recover", change_id, "--checked", "--thread", sid)
+        self.assertIn("does not identify this Workspace", self.cli(*args, success=False))
+        metadata["payload"]["cwd"] = str(self.task(change_id))
+        rollout.write_text(json.dumps(metadata) + "\nprivate native conversation\n")
+        self.assertIn(sid, self.cli(*args))
+        self.assertIn(sid, self.cli("session", "resume", change_id, "--checked", "--prompt", "continue"))
+
+    def test_shared_environment_refuses_other_workspace_and_serializes_commands(self):
+        from scripts.lib.worktrees import lock, state_root
+
+        owner = environment_owner(self.root)
+        write_receipt(owner, {"workspace": "/other-workspace", "runtime": "/other-runtime"})
+        with patch.object(local_env, "WORKSPACE_DIR", self.root), patch.object(local_env, "MANAGED_ENVIRONMENT", False):
+            with self.assertRaisesRegex(WTError, "belongs to /other-workspace"):
+                with local_env.shared_environment("verify"):
+                    self.fail("other environment must not be verified")
+            owner.unlink()
+            with lock(state_root(self.root) / "locks" / "local-environment", "already locked"):
+                with self.assertRaisesRegex(WTError, "in use by another"):
+                    with local_env.shared_environment("verify"):
+                        self.fail("environment lock must remain exclusive")
+
+    @unittest.skipUnless(os.environ.get("WT_RUN_NATIVE_ACCEPTANCE") == "1", "requires real Codex service")
+    def test_native_two_task_acceptance(self):
+        for change_id in IDS[:2]:
+            self.cli("chg", "start", change_id)
+        processes = [
+            self.launch("session", "start", change_id, "--prompt",
+                        f"Do only this non-production test. Create WT-ACCEPTANCE.txt in your current Workspace "
+                        f"and sibling ../wt-media-cloud with the exact line {change_id} plus a newline. "
+                        "Read those files back and report the values. Do not modify any other files or use "
+                        "network, services, Git commits, or pushes.")
+            for change_id in IDS[:2]
+        ]
+        sessions = []
+        for change_id, process in zip(IDS, processes):
+            stdout, stderr = process.communicate(timeout=110)
+            self.assertEqual(process.returncode, 0, stdout + stderr)
+            session = json.loads((self.root / ".wt" / "sessions" / f"{change_id}.json").read_text())["id"]
+            sessions.append(session)
+            for name in NAMES[:2]:
+                self.assertEqual((self.task(change_id, name) / "WT-ACCEPTANCE.txt").read_text(), f"{change_id}\n")
+                self.assertFalse((self.project / name / "WT-ACCEPTANCE.txt").exists())
+        self.assertEqual(len(set(sessions)), 2)
+        output = self.cli("session", "resume", IDS[0], "--checked", "--prompt",
+                          "Read back the two WT-ACCEPTANCE.txt files only. Do not write or use the network.")
+        self.assertIn(sessions[0], output)

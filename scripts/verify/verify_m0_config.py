@@ -10,7 +10,10 @@ from pathlib import Path
 
 
 ROOT = Path(__file__).resolve().parents[2]
-OUTER_ROOT = ROOT.parent
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
+from scripts.lib.worktrees import WTError, main_repositories, repositories
 
 # map 条目里承载日期版本的字段。
 REVISION_FIELDS = (
@@ -76,10 +79,11 @@ def parse_contract_map(text: str) -> dict[str, dict[str, str]]:
     return contracts
 
 
-def validate_contract_map(allow_missing_repos: bool) -> list[str]:
+def validate_contract_map(allow_missing_repos: bool, paths: dict[str, Path] | None = None) -> list[str]:
     path = ROOT / "config" / "contract-map.yaml"
     text = path.read_text(encoding="utf-8")
     errors: list[str] = []
+    paths = repositories(ROOT) if paths is None else paths
 
     for required in (
         "schema_version: 1",
@@ -109,12 +113,13 @@ def validate_contract_map(allow_missing_repos: bool) -> list[str]:
                 f"got {actual.get('formal_definition')!r}"
             )
         # 修订值以提供方定义为准，避免在脚本中再维护日期常量。
-        provider_path = (ROOT / rel_path).resolve()
-        if not provider_path.is_dir() and not allow_missing_repos:
-            errors.append(f"{name}: provider path does not exist: {provider_path}")
+        provider_root = paths.get(owner)
+        provider_path = provider_root.joinpath(*Path(rel_path).parts[2:]) if provider_root else None
+        if (provider_path is None or not provider_path.is_dir()) and not allow_missing_repos:
+            errors.append(f"{name}: provider path does not exist: {provider_path or owner}")
 
         # contract-map 记录定义目录中的最新修订值。
-        if provider_path.is_dir():
+        if provider_path is not None and provider_path.is_dir():
             field = next((k for k in REVISION_FIELDS if k in actual), None)
             if field is None:
                 errors.append(f"{name}: contract-map entry has no revision field")
@@ -237,9 +242,10 @@ def validate_release_matrix() -> list[str]:
     return errors
 
 
-def validate_ci_workflows(allow_missing_repos: bool) -> list[str]:
+def validate_ci_workflows(allow_missing_repos: bool, paths: dict[str, Path] | None = None) -> list[str]:
     """Check required workflow entries; text presence does not prove a step ran."""
     errors: list[str] = []
+    paths = repositories(ROOT) if paths is None else paths
     expected = {
         "wt-media-cloud/.github/workflows/m0-cloud.yml": (
             "services:",
@@ -263,8 +269,9 @@ def validate_ci_workflows(allow_missing_repos: bool) -> list[str]:
         ),
     }
     for rel_path, needles in expected.items():
-        path = OUTER_ROOT / rel_path
-        if not path.is_file():
+        owner, relative = rel_path.split("/", 1)
+        path = paths[owner] / relative if owner in paths else None
+        if path is None or not path.is_file():
             if not allow_missing_repos:
                 errors.append(f"missing CI workflow: {rel_path}")
             continue
@@ -283,18 +290,25 @@ def main() -> int:
         action="store_true",
         help="skip provider path existence checks for single-repo CI checkouts",
     )
+    parser.add_argument("--main-repositories", action="store_true",
+                        help="audit provider files and workflows in the mapped primary checkouts")
     args = parser.parse_args()
 
-    errors = []
-    errors.extend(validate_contract_map(allow_missing_repos=args.allow_missing_repos))
-    errors.extend(validate_release_matrix())
-    errors.extend(validate_ci_workflows(allow_missing_repos=args.allow_missing_repos))
+    try:
+        paths = main_repositories(ROOT) if args.main_repositories else repositories(ROOT)
+        errors = validate_contract_map(args.allow_missing_repos, paths)
+        errors.extend(validate_release_matrix())
+        errors.extend(validate_ci_workflows(args.allow_missing_repos, paths))
+    except (OSError, WTError, ValueError) as exc:
+        print(f"ERROR: {exc}", file=sys.stderr)
+        return 1
     if errors:
         for error in errors:
             print(f"ERROR: {error}", file=sys.stderr)
         return 1
 
-    print("Workspace config verification ok")
+    print(f"Workspace config verification ok (provider/workflow checkouts: "
+          f"{', '.join(name for name, path in paths.items() if path.is_dir() and name != 'wt-media-workspace') or 'none'})")
     return 0
 
 

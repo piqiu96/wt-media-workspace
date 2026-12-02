@@ -14,6 +14,11 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
+from scripts.lib.worktrees import main_workspace
+
 EXECUTION_ROOT = ROOT.parent
 ENTRY_FILES = ("AGENTS.md", "CLAUDE.md", "AGENT-INDEX.md")
 RUNNING_REPO_ENTRY_FILES = ("AGENT-INDEX.md", "AGENTS.md", "CLAUDE.md", "DIRECTORY_MAP.md")
@@ -130,6 +135,7 @@ def check_config_agreement() -> tuple[list[str], list[str], dict[str, str]]:
         return [str(error)], warnings, {}
 
     repository_paths: dict[str, str] = {}
+    primary = main_workspace(ROOT)
     for name, settings in sorted(repositories.items()):
         path = settings.get("path")
         if not isinstance(path, str):
@@ -153,7 +159,7 @@ def check_config_agreement() -> tuple[list[str], list[str], dict[str, str]]:
                 f"repository '{name}' path disagrees: "
                 f"repository-map '{path}' != skills-distribution '{target.get('path')}'"
             )
-        if not (ROOT / path).is_dir():
+        if not (primary / path).is_dir():
             warnings.append(f"repository '{name}' path does not resolve here: {path}")
 
     for name, settings in sorted(targets.items()):
@@ -225,8 +231,9 @@ def check_repo_entry_files(
     """
     errors: list[str] = []
     warnings: list[str] = []
+    primary = main_workspace(ROOT)
     for name, path in sorted(running_repositories(repository_paths).items()):
-        repo = ROOT / path
+        repo = primary / path
         if not repo.is_dir():
             warnings.append(
                 f"{name}: repository not present at {path}, entry files not checked"
@@ -244,9 +251,10 @@ def check_repo_entry_files(
 def check_entry_navigation(repository_paths: dict[str, str]) -> list[str]:
     """Entries must lead to local rules and maps without fixing their prose shape."""
     errors: list[str] = []
+    primary = main_workspace(ROOT)
     locations = {"workspace": ROOT}
     locations.update(
-        (name, ROOT / path)
+        (name, primary / path)
         for name, path in running_repositories(repository_paths).items()
     )
     for name, repo in sorted(locations.items()):

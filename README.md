@@ -25,7 +25,7 @@ Runtime code is owned by `wt-media-cloud`, `wt-media-agent`, and `wt-media-deskt
 - `config/skills-distribution.yaml`: the only declaration of where skill copies are distributed. `scripts/sync_skills.py` reads it and holds no target list of its own.
 - `scripts/lib/workspace_config.py`: standard-library reader for the two configuration files.
 - `scripts/prepare_ai_workspace.py`: regenerate the execution snapshot.
-- `scripts/wt.py`: the sole CHG and scenario CLI; it dispatches `status`, `chg`, `dev`, and `test`.
+- `scripts/wt.py`: the CLI for CHG navigation, worktrees, Codex sessions, and development scenarios.
 - `scripts/chg/`: the three CHG verbs and their shared preconditions, called by `scripts/wt.py`.
 - `scripts/docs/check.py`: documentation governance checker.
 - `scripts/dev/local_env.py`: local environment implementation behind `bin/control.sh`.
@@ -91,18 +91,23 @@ python3 scripts/prepare_ai_workspace.py --change <CHG>
 
 ## CHG and scenario CLI
 
-Run from this repository with Python 3; the Python entry is the sole formal CLI so Windows and macOS do not need separate Make aliases.
+Run from the primary Workspace or the CHG's Workspace worktree with Python 3. Managed writes use POSIX file locks.
 
 ```text
-python3 scripts/wt.py status
+python3 scripts/wt.py status [--change CHG-YYYYMMDD-NNN]
 python3 scripts/wt.py chg start CHG-YYYYMMDD-NNN [--plan]
 python3 scripts/wt.py chg resume CHG-YYYYMMDD-NNN
-python3 scripts/wt.py chg verify CHG-YYYYMMDD-NNN [--plan]
-python3 scripts/wt.py dev fast|repo|integration|e2e|real [--repo wt-media-cloud] [--plan]
-python3 scripts/wt.py test fast|repo|integration|e2e|real [--repo wt-media-cloud] [--plan]
+python3 scripts/wt.py chg verify CHG-YYYYMMDD-NNN [--plan] [--existing-checkout]
+python3 scripts/wt.py dev fast|repo|integration|e2e|real|example [--repo wt-media-cloud] [--change CHG-ID] [--plan]
+python3 scripts/wt.py test fast|repo|integration|e2e|real [--repo wt-media-cloud] [--change CHG-ID] [--plan]
+python3 scripts/wt.py worktree cleanup CHG-YYYYMMDD-NNN [--plan]
 ```
 
-`start` checks archived dependencies against recorded commits in each repository's local `main`, checks Git state and local `origin/main`, and selects `chg/<CHG-ID>` without creating a worktree. An old archive without reviewable commit evidence blocks start; put the reviewed per-repository SHAs in the new CHG's optional `dependency_merge_commits`. `resume` regenerates the local context and prints the checkpoint, references, branch, status and diff summary. `verify` uses risk, affected repositories and optional `verify_scenarios` from the CHG; it also reminds the executor to verify the CHG's own acceptance criteria.
+`chg start` provisions `.worktrees/<CHG-ID>/<repository>` next to the main Workspace repository. The Workspace worktree is the execution root. `affected_repos` authorizes the partner worktrees. Register the approved record on Workspace `origin/main` and confirm the local `origin/main` tracking refs before starting. The command pins those exact commits, checks archived dependency commits against each repository's local `main`, and leaves the main checkouts on their existing branches. If an old archive lacks commit evidence, record the reviewed SHAs in `dependency_merge_commits`.
+
+Start again after correcting a creation failure. WT reconciles existing worktrees against the pinned paths, Git registrations, branch and HEAD before creating the remaining trees. WT can repair an owned Git initialization that left a missing directory or missing tracked files. It preserves ambiguous paths, branches and other local changes for review. `worktree cleanup --plan` checks the entire group for active writers, an archived `DONE` record on `origin/main`, merged HEADs, and dirty, ignored or unknown files. Review local artifacts before cleanup, including the generated `.ai/CURRENT_CONTEXT.md`. Cleanup removes eligible worktrees and retains branch refs and machine receipts.
+
+`chg resume` regenerates the navigation snapshot and prints the checkpoint, references and Git state. A linked checkout generates its own snapshot. The primary checkout also retains its existing execution Skill generation. For an established CHG without a manifest, `chg verify --existing-checkout` explicitly selects the current workflow. Linked checkouts without a manifest can navigate their local Workspace and have no implicit partner paths. `chg verify` uses the CHG's risk, affected repositories and optional `verify_scenarios`. From the main Workspace, `status` displays the primary checkouts and all registered CHGs. Within a managed worktree, `dev`, `test` and `status` use that CHG's mapping automatically.
 
 | Scenario | `dev` | `test` |
 | --- | --- | --- |
@@ -112,6 +117,25 @@ python3 scripts/wt.py test fast|repo|integration|e2e|real [--repo wt-media-cloud
 | `e2e` | Workspace `bin/control.sh start` | Workspace `bin/control.sh verify` |
 | `real` | Print real-environment preparation | Print the external-effect and manual-evidence checklist |
 
-`--plan` prints the commands without starting services or running tests. `integration`, `e2e` and `real` are cross-repository scenarios; omit `--repo` for them. Real acceptance remains recorded in the CHG evidence. The optional `.ai/WORK_STATE.md` is local and ignored; `checkpoint.md` is optional and is the handoff record when a CHG needs one.
+`--plan` validates repository paths before printing commands and leaves Git, services and receipts untouched. Omit `--repo` for `integration`, `e2e` and `real`. Managed `integration` and `e2e` require all three runtime worktrees. The local control entry serializes access to shared services. A successful or interrupted start retains its environment claim until `bin/control.sh stop` succeeds from the owning Workspace with the same runtime directory. Record real acceptance in CHG evidence. Use `checkpoint.md` for handoff when needed.
 
 `control.sh start` verifies the headless combination before handing the Agent port to the packaged Desktop. After handover, `control.sh verify` cannot authenticate to that Sidecar; verify its authenticated readiness through the Desktop work-environment panel and the real business action, and record both results in CHG evidence.
+
+### Codex execution
+
+```text
+python3 scripts/wt.py session start CHG-ID --prompt "..."
+python3 scripts/wt.py session status CHG-ID
+python3 scripts/wt.py session resume CHG-ID --checked --prompt "..."
+python3 scripts/wt.py session app CHG-ID
+python3 scripts/wt.py session send CHG-ID --prompt "..."
+python3 scripts/wt.py session release CHG-ID
+python3 scripts/wt.py session recover CHG-ID --checked --thread UUID
+python3 scripts/wt.py session recover CHG-ID --checked --no-thread
+```
+
+`session start` and `session resume` run a single native Codex CLI turn in the Workspace worktree with `workspace-write`. WT adds only mapped partner worktrees and resumes the first recorded `thread.started` UUID. Before `session resume`, inspect the previous attempt, Git state and any external effects. `--checked` confirms that review. Each command accepts a fresh prompt. There is no automatic replay of previous commands.
+
+`session app` reserves the CHG writer and prints the original thread link. Open that link for App handoff. `session send` submits a message to the native queue while the App lease is held. Follow the thread for its reply. When the App turn has ended and the App has released the thread, run `session release` before resuming from the CLI. WT coordinates sessions launched through its managed entries. A separate thread started directly in the App is outside that coordination.
+
+Two concurrent writers can occupy the execution slots. An occupied CHG or full capacity returns an error immediately. `status` shows the mapped paths, UUID, writer and latest attempt. The main Workspace `.wt/` stores paths, structural event logs and exit receipts. Codex retains the original conversation. Queue acknowledgement, agent reply, turn result, exit code and Delivery status are separate. If the parent disappears without collecting the exit code, status reports `unknown`. A launch that reached Codex without saving a UUID requires `session recover` after reviewing native history, even when the exit code is known. `--thread` validates the original rollout's Workspace metadata. Use `--no-thread` after confirming there is no original thread to resume.
