@@ -287,8 +287,8 @@ def validate_delivery_governance(workspace: Path) -> list[str]:
         except ValueError as exc:
             errors.append(f"invalid CHG metadata {change_id}: {exc}")
             continue
-        if metadata.status not in {"PLANNED", "IMPLEMENTING", "VERIFYING"}:
-            errors.append(f"active CHG status must be PLANNED, IMPLEMENTING or VERIFYING: {change_id}")
+        if metadata.status not in {"IMPLEMENTING", "VERIFYING"}:
+            errors.append(f"active CHG status must be IMPLEMENTING or VERIFYING: {change_id}")
         if metadata.legacy:
             level_match = LEVEL_RE.search(change_text)
             if level_match and level_match.group(1) in {"M", "L"}:
