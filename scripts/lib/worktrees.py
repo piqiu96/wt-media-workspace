@@ -232,11 +232,21 @@ def authorized_names(change: ChangeMetadata) -> set[str]:
     return {WORKSPACE, *change.affected_repos}
 
 
-def manifest_paths(root: Path, change_id: str, data: dict) -> dict[str, Path]:
+def repo_name(root: Path, value: str) -> str:
+    names = main_repositories(root)
+    name = value if value in names else f"wt-media-{value}"
+    if name not in names:
+        raise WTError(f"unknown repository {value!r}; choose from {', '.join(names)}")
+    return name
+
+
+def manifest_paths(root: Path, change_id: str, data: dict, repo: str | None = None) -> dict[str, Path]:
     mains = main_repositories(root)
     group = task_dir(root, change_id)
     paths = {}
     for name, row in data["repositories"].items():
+        if repo is not None and name != repo:
+            continue
         if name not in mains or not isinstance(row, dict):
             raise WTError(f"{change_id}: unknown repository in worktree manifest: {name}")
         source = checkout(mains[name])
@@ -430,13 +440,17 @@ def provision(root: Path, change: ChangeMetadata, plan: bool, pass_fds: tuple[in
     return destination
 
 
-def cleanup(root: Path, change_id: str, plan: bool, pass_fds: tuple[int, ...] = ()) -> None:
+def cleanup(root: Path, change_id: str, plan: bool, pass_fds: tuple[int, ...] = (),
+            repo: str | None = None) -> None:
     main = main_workspace(root)
     if root.resolve() != main:
         raise WTError("run cleanup from main Workspace")
     data = manifest(root, change_id)
-    if not data or data["phase"] not in {"ready", "removing"}:
-        raise WTError(f"{change_id}: no owned worktree group eligible for cleanup")
+    if not data or data["phase"] not in {"ready", "removing", "removed"}:
+        raise WTError(f"{change_id}: no owned worktree group eligible for cleanup; check wt chg status")
+    rows = data["repositories"]
+    if repo is not None and repo not in rows:
+        raise WTError(f"{repo} is outside {change_id}; check wt chg status {change_id}")
     if plan and (locked(writer_path(root, change_id)) or read_receipt(lease_path(root, change_id)) is not None):
         raise WTError(f"{change_id}: a writer is active; cleanup refused")
     record = f"delivery/completed/{change_id}/change.md"
@@ -447,22 +461,29 @@ def cleanup(root: Path, change_id: str, plan: bool, pass_fds: tuple[int, ...] = 
     if (not archive.is_file() or read_change(archive).status != "DONE"
             or git(main, "show", f"{UPSTREAM}:{record}", required=False) != archive.read_text().strip()):
         raise WTError(f"{change_id}: cleanup requires its DONE archive on confirmed origin/main")
-    paths = manifest_paths(root, change_id, data)
+    if set(rows) != authorized_names(read_change(archive)):
+        raise WTError(f"{change_id}: archived scope differs from receipt; review before cleanup")
+    paths = manifest_paths(root, change_id, data, repo)
     owner = read_receipt(environment_owner(root))
-    if owner and owner.get("workspace") == str(paths[WORKSPACE]):
+    if owner and owner.get("workspace") == str(task_dir(root, change_id) / WORKSPACE):
         raise WTError(f"{change_id}: stop its shared local environment before cleanup")
     group = task_dir(root, change_id)
-    if group.is_dir() and set(group.iterdir()) - set(paths.values()):
+    if group.is_dir() and set(group.iterdir()) - {group / name for name in rows}:
         raise WTError(f"{change_id}: unknown entries in {group}; cleanup refused")
     if root.resolve().is_relative_to(group) or Path.cwd().resolve().is_relative_to(group):
         raise WTError("run cleanup from outside the task worktrees")
     remaining = {}
+    legacy_removal = data["phase"] == "removing" and all("cleanup" not in row for row in rows.values())
     for name, path in paths.items():
         row = data["repositories"][name]
         source = Path(row["source"])
         ref = f"refs/heads/chg/{change_id}"
         trees = worktree_list(source)
         registration = trees.get(path, {})
+        if row.get("cleanup") == "removed" or data["phase"] == "removed":
+            if present(path) or registration:
+                raise WTError(f"{path}: reappeared after removal; inspect its Git registration")
+            continue
         if "locked" in registration:
             raise WTError(f"{path}: Git worktree is locked; cleanup refused")
         if present(path):
@@ -470,7 +491,7 @@ def cleanup(root: Path, change_id: str, plan: bool, pass_fds: tuple[int, ...] = 
             if not _clean(path):
                 raise WTError(f"{path}: dirty or ignored files; cleanup refused")
             remaining[path] = (source, row, head, True)
-        elif data["phase"] == "removing" and not any(
+        elif (row.get("cleanup") == "removing" or legacy_removal) and not any(
             registered != path and fields.get("branch") == ref for registered, fields in trees.items()
         ):
             head = git(source, "rev-parse", "--verify", ref)
@@ -486,15 +507,26 @@ def cleanup(root: Path, change_id: str, plan: bool, pass_fds: tuple[int, ...] = 
         print(f"remove worktree {path}")
     if plan:
         return
+    if data["phase"] == "removed":
+        return
     data["phase"] = "removing"
     receipt = manifest_path(root, change_id)
+    if legacy_removal:
+        for row in rows.values():
+            row["cleanup"] = "removing"
+    for name in paths:
+        if rows[name].get("cleanup") != "removed":
+            rows[name]["cleanup"] = "removing"
     write_receipt(receipt, data)
     for path, (source, row, head, exists) in reversed(list(remaining.items())):
         if (present(path) != exists
                 or (exists and (tree_head(path, row, change_id) != head or not _clean(path)))):
             raise WTError(f"{path}: HEAD or local files changed after cleanup preflight")
         git(source, "worktree", "remove", str(path), pass_fds=pass_fds)
-    if group.exists():
-        group.rmdir()
-    data["phase"] = "removed"
+    for name in paths:
+        rows[name]["cleanup"] = "removed"
+    if all(row.get("cleanup") == "removed" for row in rows.values()):
+        if group.exists():
+            group.rmdir()
+        data["phase"] = "removed"
     write_receipt(receipt, data)

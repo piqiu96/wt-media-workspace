@@ -13,9 +13,11 @@ risk: M
 
 落实治理路线图 P0-1 的调度部分及 P0-5 的相关 CLI 接入。由 Workspace 维护多仓工作树、任务路径授权、Codex 原生会话接力和本机并发协调。沿用 CHG 元数据、硬依赖和交付门禁，机器回执保存在主 Workspace 的 `.wt/`。
 
-本次在已创建的专用 Workspace 分支实施至统一 Review。2026-12-02，用户批准提交并合入 Workspace 本地 `main`。CHG-20261126-130、CHG-20261129-132 保持现有工作方式，真实 TASK-WT-PILOT-01 仅作只读核对。运行仓业务、Skill 命名、文档删除、视觉统一、Merge-CHG、发布和推送另行处理。
+2026-12-02，首轮增量在获准的 Workspace 本地 `main` 提交。随后确认正式交付统一走 GitHub PR，四个本地提交随本 CHG 的 Workspace 功能分支交审。CHG-20261126-130、CHG-20261129-132 保持现有工作方式，真实 TASK-WT-PILOT-01 仅作只读核对。
 
 ## Done When
+
+- `start` 一次准备完整工作树。`chg status` 和归档后的 `chg remove` 支持按仓操作。`chg pr` 必须指定交付仓，可预览、创建待审 PR 或复用同一开放 PR。以隔离 Git 远端和 PR 替身核对范围、SHA、失败、重复执行及后续推送。复验全系统 M0，正式交付在 GitHub 核对最新提交、CI 和人工审查后合入。
 
 - 主仓和 linked worktree 共用路径解析。导航、快照、状态、验证和场景命令使用已授权的任务路径，缺席和越界在实际执行和计划中均报错。
 - 按各仓已确认的 `origin/main` SHA 建树，主仓分支保持原状。验证第二仓失败、重复调用、进程被杀后的恢复、分支与路径冲突、HEAD 漂移和整组清理预检。
@@ -38,6 +40,21 @@ risk: M
 | 主仓全系统 M0 静态核对 | `verify_m0_config.py --main-repositories` 退出 1。Workspace `cloud_api` 登记为 `2026.11.29.1`，Cloud `publication-plan.openapi.yaml` 最新修订为 `2026.12.01.1`。用主 Workspace 的原脚本复现同一失败，属于既有跨仓 Contract 差异。 |
 
 未测正式 App UI 双任务、真实运行服务集成/E2E、整机断电、OS 重启、并行研发直至业务完成和外部副作用幂等。正式 App 写入协调覆盖 WT 租约，App 直接打开其他写入线程由操作者协调。
+
+### 本地 main 增量验收（2026-12-02）
+
+`e6ccf40` 提交 `chg remove`，`da62617` 提交 `chg pr`。本轮使用本地 `main`，生产仓库没有推送或创建 PR。
+
+| 检查 | 实测结果 |
+| --- | --- |
+| 双仓预运行 | 从 `da62617` 取正式 WT 入口，在临时 Workspace 和 Cloud 执行 `chg start --plan`、`chg start`、真实 `session start`、`chg resume`、真实 `session resume` 和 `chg verify`，各步退出 0。两次 Codex 回合使用同一原生 UUID。确认 Git 远端为本地 bare 仓，GitHub PR 响应由测试替身提供。 |
+| PR 预览与执行 | 临时 Workspace HEAD `fd06a928435681c3df237fa20cf0e83c5b924736`，Cloud HEAD `96e689d85b056c66ffeb711a0567a3d8f9b7ab0f`。空差异预览逐仓跳过，有差异预览给出两个 HEAD，前后远端引用及 PR 记录一致。Cloud 分支未推送时退出 1，两仓均未创建 PR。 |
+| 跨仓失败与重试 | 注入第二仓创建失败，Workspace 生成一个模拟 Draft PR，命令退出 1。重试复用该 PR，补建 Cloud PR，逐仓回读两个 HEAD 匹配，退出 0。再执行一次复用两条记录。 |
+| 独立审查 | 审查复现了本地撤回后漏报旧远端 HEAD，以及复用时漏报已关闭 PR。两项均先补失败用例，再修复并复审通过。预运行中，远端 HEAD 滞后、回执 SHA 不符、复用前 PR 关闭均按预期退出 1。 |
+| 主工作区门禁 | 在 `da62617` 上运行 `wt chg verify CHG-20261202-133 --existing-checkout` 退出 1。235 项单测中 232 通过、2 失败、1 跳过。两项失败均来自 `test_verify_m0_config`，单独执行 `verify_m0_config.py --main-repositories` 复现同一版本差异。Delivery、AI Workspace、Product/Master、Skill、文档和 control 入口分别复核通过。 |
+| Workspace 单仓门禁 | 用同一 `da62617` 在临时 clone 的 linked worktree 运行相同 `chg verify` 命令，退出 0。231 项单测中 212 通过、19 跳过，全部后续 Workspace 门禁通过。临时目录只含 Workspace，AI Workspace 报告三个运行仓缺席及其入口未检查，共 6 条提示。 |
+
+上述轮次结束时保留 `VERIFYING`。随后 `afc536e` 同步 Cloud API 修订并将参数缩短为 `--main-repos`。Cloud 推荐请求、文案风格响应与共享 Vue 消费方一致。提供方契约 2 项、共享前端 29 项、Workspace M0 回归 5 项均通过。
 
 ## References
 

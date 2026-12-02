@@ -290,12 +290,12 @@ def main() -> int:
         action="store_true",
         help="skip provider path existence checks for single-repo CI checkouts",
     )
-    parser.add_argument("--main-repositories", action="store_true",
+    parser.add_argument("--main-repos", action="store_true",
                         help="audit provider files and workflows in the mapped primary checkouts")
     args = parser.parse_args()
 
     try:
-        paths = main_repositories(ROOT) if args.main_repositories else repositories(ROOT)
+        paths = main_repositories(ROOT) if args.main_repos else repositories(ROOT)
         errors = validate_contract_map(args.allow_missing_repos, paths)
         errors.extend(validate_release_matrix())
         errors.extend(validate_ci_workflows(args.allow_missing_repos, paths))

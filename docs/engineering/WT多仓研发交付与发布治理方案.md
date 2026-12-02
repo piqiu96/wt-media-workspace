@@ -474,8 +474,8 @@ scripts/
 ```bash
 wt status
 wt task start / finish / status
-wt chg create / inspect / start / resume / verify / close
-wt worktree list / inspect / cleanup
+wt chg create / inspect / start / resume / verify / close / remove
+wt worktree list / inspect
 wt batch start / status / report / resume / message / pause / stop
 wt merge create / inspect / assemble / verify / close
 wt release prepare / verify / tag

@@ -12,6 +12,7 @@
 | `scripts/chg/start.py` | CHG 动词 | `wt chg start`：依赖与共享范围预检，准备隔离工作树 | 由 `scripts/wt.py` 调用 |
 | `scripts/chg/resume.py` | CHG 动词 | `wt chg resume`：重生成上下文、报告 main 漂移与 checkpoint | 由 `scripts/wt.py` 调用 |
 | `scripts/chg/verify.py` | CHG 动词 | `wt chg verify` 的风险→场景策略 | 由 `scripts/wt.py` 调用 |
+| `scripts/chg/pr.py` | CHG 动词 | 校验指定交付仓的受管分支，预览、创建或复用指向 main 的 PR | 由 `scripts/wt.py chg pr <CHG> --repo <仓>` 调用 |
 | `scripts/docs/check.py` | 校验入口 | 文档分类、索引、标记与相对链接检查 | `python3 scripts/docs/check.py` |
 | `scripts/dev/local_env.py` | 实现 | `bin/control.sh` 下游：本地环境启停、状态、验收与 DMG；包含合成 Worker／调度器及 Local Agent 下载循环，Desktop 打包调用其版本/身份正式入口，不启动发现调度器 | `python3 scripts/dev/local_env.py <verb>` |
 | `scripts/lib/change_metadata.py` | 库 | 新/旧格式 CHG 元数据解析 | 不直接执行 |
@@ -47,7 +48,7 @@
 
 ## 落位规则
 
-- CHG 动词与共享前置条件 → `scripts/chg/`。目录固定为 `__init__.py`、`start.py`、`resume.py`、`verify.py` 四个文件；共享逻辑进 `__init__.py`，不建 `common.py`、`checks/` 或 `scenario/`。`scripts/wt.py` 是唯一命令入口，`chg/*` 不带 `__main__`。
+- CHG 动词与共享前置条件 → `scripts/chg/`。启动、恢复、验证、PR 各有对应动词模块，共享逻辑进 `__init__.py`。`scripts/wt.py` 是唯一命令入口，`chg/*` 不带 `__main__`。
 - 文档治理校验 → `scripts/docs/`。
 - 本地环境行为 → `scripts/dev/`；`bin/` 只保留稳定的操作入口，不放实现或验收。
 - 验收、门禁与聚合验证 → `scripts/verify/`。
@@ -70,4 +71,4 @@
 | `scripts/change_metadata.py` | `scripts/lib/change_metadata.py` |
 | `scripts/workspace_config.py` | `scripts/lib/workspace_config.py` |
 
-`scripts/wt.py` 仍是入口；新增 `scripts/chg/` 只是把三个 CHG 动词和共享前置条件归位。历史归档（`delivery/completed/`、`delivery/reports/`）中的旧路径是历史叙述，不追改。
+`scripts/wt.py` 仍是入口。历史归档（`delivery/completed/`、`delivery/reports/`）中的旧路径按原记录保留。

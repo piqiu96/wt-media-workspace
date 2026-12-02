@@ -16,14 +16,15 @@ if __name__ == "__main__":
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from scripts.chg import active_change, repo_state, selected_change
+from scripts.chg import active_change, chg_status, registered_change, repo_state, selected_change
+from scripts.chg.pr import cmd_pr
 from scripts.chg.resume import cmd_resume
 from scripts.chg.start import cmd_start
 from scripts.chg.verify import risk_note, scenarios_for
 from scripts.lib.change_metadata import ChangeMetadata, read_change
 from scripts.lib.worktrees import (
     RUNTIME_REPOS, WORKSPACE, WTError, cleanup, inferred_change, main_workspace,
-    manifest, repositories, require_repo, state_root, writer,
+    manifest, repo_name, repositories, require_repo, state_root, writer,
 )
 
 command_fds = ContextVar("command_fds", default=())
@@ -142,6 +143,8 @@ def cmd_dev(scenario: str, repo_name: str | None, plan: bool, root: Path = ROOT,
     if repo_name:
         require_repo(paths, repo_name)
     if scenario == "example":
+        if repo_name and repo_name != "wt-media-cloud":
+            raise WTError("dev example uses Cloud Web; choose --repo cloud or omit --repo")
         cloud = require_repo(paths, "wt-media-cloud")
         web = cloud / "web"
         if web.resolve() != web:
@@ -195,29 +198,46 @@ def main(argv: list[str] | None = None) -> int:
     status.add_argument("--change")
     chg = commands.add_parser("chg")
     chg_commands = chg.add_subparsers(dest="chg_command", required=True)
-    for name in ("start", "resume", "verify"):
+    for name in ("start", "resume", "verify", "pr", "status"):
         part = chg_commands.add_parser(name)
         part.add_argument("change_id")
-        if name != "resume":
+        if name in {"pr", "status"}:
+            part.add_argument("--repo", required=name == "pr")
+        if name in {"start", "verify", "pr"}:
             part.add_argument("--plan", action="store_true")
         if name == "verify":
             part.add_argument("--existing-checkout", action="store_true")
+    remove = chg_commands.add_parser("remove", help="Remove the managed worktrees of an archived CHG")
+    remove.add_argument("change_id")
+    remove.add_argument("--repo")
+    remove.add_argument("--plan", action="store_true", help="check eligibility without removing worktrees")
     for name in ("dev", "test"):
         part = commands.add_parser(name)
         part.add_argument("scenario", choices=("fast", "repo", "integration", "e2e", "real") + (("example",) if name == "dev" else ()))
-        part.add_argument("--repo", choices=("wt-media-workspace", "wt-media-cloud", "wt-media-agent", "wt-media-desktop"))
+        part.add_argument("--repo")
         part.add_argument("--plan", action="store_true")
         part.add_argument("--change")
-    worktree = commands.add_parser("worktree").add_subparsers(dest="tree_command", required=True)
-    remove = worktree.add_parser("cleanup")
-    remove.add_argument("change_id")
-    remove.add_argument("--plan", action="store_true")
     from scripts.lib.execution import add_commands, dispatch_session
     add_commands(commands)
     args = parser.parse_args(argv)
     try:
+        if getattr(args, "repo", None) is not None:
+            args.repo = repo_name(ROOT, args.repo)
         if args.command == "status":
             cmd_status(ROOT, args.change)
+        elif args.command == "chg" and args.chg_command == "remove":
+            if args.plan:
+                cleanup(ROOT, args.change_id, True, repo=args.repo)
+            else:
+                with writer(ROOT, args.change_id) as fd:
+                    cleanup(ROOT, args.change_id, False, pass_fds=(fd,), repo=args.repo)
+        elif args.command == "chg" and args.chg_command in {"pr", "status"}:
+            change = registered_change(ROOT, args.change_id, archived=args.chg_command == "status")
+            if args.chg_command == "status":
+                chg_status(ROOT, change, args.repo)
+            else:
+                with scenario_writer(ROOT, change.change_id, args.plan) as fd:
+                    cmd_pr(change, args.repo, args.plan, ROOT, (fd,) if fd is not None else ())
         elif args.command == "chg":
             change = active_change(args.change_id)
             if args.chg_command == "start":
@@ -227,12 +247,6 @@ def main(argv: list[str] | None = None) -> int:
             else:
                 with scenario_writer(ROOT, change.change_id, args.plan) as fd:
                     run_scenario(fd, cmd_verify, change, args.plan, ROOT, args.existing_checkout)
-        elif args.command == "worktree":
-            if args.plan:
-                cleanup(ROOT, args.change_id, True)
-            else:
-                with writer(ROOT, args.change_id) as fd:
-                    cleanup(ROOT, args.change_id, False, pass_fds=(fd,))
         elif args.command == "session":
             dispatch_session(ROOT, args)
         else:
