@@ -99,6 +99,35 @@ class VerifyDeliveryGovernanceTests(unittest.TestCase):
 
         self.assertEqual(errors, [])
 
+    def test_planned_change_is_valid_in_active_delivery(self) -> None:
+        change_id = "CHG-20261202-001"
+        self.write_context("none")
+        ledger = self.workspace / "delivery" / "LEDGER.md"
+        ledger.write_text(
+            "# Delivery Ledger\\n\\n| Change | Title | Status | Current Repository |\\n"
+            "|---|---|---|---|\\n"
+            f"| {change_id} | Planned test | PLANNED | wt-media-workspace |\\n",
+            encoding="utf-8",
+        )
+        path = self.workspace / "delivery" / "active" / change_id / "change.md"
+        path.parent.mkdir(parents=True)
+        path.write_text(
+            "---\\n"
+            f"id: {change_id}\\n"
+            "parent: none\\n"
+            "status: PLANNED\\n"
+            "depends_on: []\\n"
+            'affected_repos: ["wt-media-workspace"]\\n'
+            "risk: M\\n"
+            "---\\n\\n"
+            f"# {change_id}: Planned test\\n\\n"
+            "## Change\\n\\nPlan only.\\n\\n"
+            "## Done When\\n\\nReady to start.\\n",
+            encoding="utf-8",
+        )
+
+        self.assertEqual(self.module.validate_delivery_governance(self.workspace), [])
+
     def test_two_independent_active_changes_share_ledger_but_context_selects_one(self) -> None:
         first, second = "CHG-20260722-021", "CHG-20260722-022"
         milestone = "delivery/milestones/M2-account-runtime.md#m2-b"
