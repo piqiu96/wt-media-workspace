@@ -161,18 +161,33 @@ class WTCLITests(unittest.TestCase):
             verify_merged_dependencies(change, self.root)
 
     def test_dependency_commit_on_remote_main_passes_with_stale_local_refs(self) -> None:
-        previous = self.git(self.cloud, "rev-parse", "main")
-        self.git(self.cloud, "switch", "-c", "dependency")
-        self.git(self.cloud, "commit", "--allow-empty", "-qm", "dependency")
-        sha = self.git(self.cloud, "rev-parse", "HEAD")
+        previous = self.git(self.cloud, "rev-parse", "refs/heads/main")
+        publisher = self.root.parent / "cloud-publisher"
         remote = self.git(self.cloud, "remote", "get-url", "origin")
-        self.git(self.cloud, "push", remote, "HEAD:refs/heads/main")
-        self.git(self.cloud, "switch", "main")
-        self.assertEqual(self.git(self.cloud, "rev-parse", "origin/main"), previous)
+        self.git(self.root, "clone", "--branch", "main", remote, str(publisher))
+        self.git(publisher, "-c", "user.name=WT Test", "-c", "user.email=wt@example.test",
+                 "commit", "--allow-empty", "-qm", "dependency")
+        sha = self.git(publisher, "rev-parse", "HEAD")
+        self.git(publisher, "push", "origin", "main")
+        self.assertEqual(self.git(self.cloud, "rev-parse", "refs/remotes/origin/main"), previous)
         dep_id = self.archived_dependency(f'merge_commits: {{"wt-media-cloud": "{sha}"}}\n')
-        change = read_change(self.change(depends=f'["{dep_id}"]'))
-        verify_merged_dependencies(change, self.root)
-        self.assertEqual(self.git(self.cloud, "rev-parse", "main"), previous)
+        change = read_change(self.change(
+            depends=f'["{dep_id}"]', affected='["wt-media-workspace", "wt-media-cloud"]',
+        ))
+        workspace_main = self.commit(self.root)
+        self.git(self.root, "push", "origin", "main")
+        output = io.StringIO()
+        with contextlib.redirect_stdout(output):
+            cmd_start(change, plan=True, root=self.root)
+        self.assertIn(f"from {sha}", output.getvalue())
+        self.assertEqual(self.git(self.cloud, "rev-parse", "refs/remotes/origin/main"), sha)
+        self.assertEqual(self.git(self.cloud, "rev-parse", "refs/heads/main"), previous)
+        self.assertEqual(self.git(self.root, "rev-parse", "refs/heads/main"), workspace_main)
+        for repo in (self.root, self.cloud):
+            self.assertEqual(self.git(repo, "branch", "--show-current"), "main")
+            self.assertEqual(self.git(repo, "branch", "--list", f"chg/{change.change_id}"), "")
+        self.assertFalse((self.root / ".wt").exists())
+        self.assertFalse((self.root.parent / ".worktrees").exists())
 
     def test_dependent_chg_supplements_archived_repository_commits(self) -> None:
         self.commit(self.root)

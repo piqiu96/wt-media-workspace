@@ -28,7 +28,7 @@ def cmd_start(change: ChangeMetadata, plan: bool = False, root: Path = ROOT) -> 
     if root.resolve() not in {main, task_dir(root, change.change_id) / WORKSPACE}:
         raise WTError("start must run from main Workspace or the matching task Workspace")
     if plan:
-        bases = verify_merged_dependencies(change, main, refresh=False)
+        bases = verify_merged_dependencies(change, main)
         workspace = provision(root, change, plan=True, dependency_bases=bases)
         print(f"Workspace: {workspace}")
         print(f"Recommended verification: wt chg verify {change.change_id} --plan "

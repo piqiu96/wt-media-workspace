@@ -173,17 +173,20 @@ class ManagedWTTests(unittest.TestCase):
         for name in NAMES[:2]:
             repo = self.project / name
             remote = self.project / f"{name}.git"
-            local_bases[name] = self.git(repo, "rev-parse", "HEAD")
-            self.git(repo, "switch", "-c", "upstream-update")
-            (repo / "remote-update").touch()
-            remote_bases[name] = self.commit(repo, upstream=False)
-            self.git(repo, "push", str(remote), "HEAD:refs/heads/main")
-            self.git(repo, "switch", "main")
-            self.assertEqual(self.git(repo, "rev-parse", "origin/main"), local_bases[name])
+            publisher = self.project / f"{name}-publisher"
+            local_bases[name] = self.git(repo, "rev-parse", "refs/heads/main")
+            self.git(self.project, "clone", "--branch", "main", str(remote), str(publisher))
+            (publisher / "remote-update").touch()
+            self.git(publisher, "add", "remote-update")
+            self.git(publisher, "-c", "user.name=WT Test", "-c", "user.email=wt@example.test",
+                     "commit", "-qm", "remote update")
+            remote_bases[name] = self.git(publisher, "rev-parse", "HEAD")
+            self.git(publisher, "push", "origin", "main")
+            self.assertEqual(self.git(repo, "rev-parse", "refs/remotes/origin/main"), local_bases[name])
 
         self.cli("chg", "start", change_id, "--plan")
         for name, base in local_bases.items():
-            self.assertEqual(self.git(self.project / name, "rev-parse", "origin/main"), base)
+            self.assertEqual(self.git(self.project / name, "rev-parse", "refs/remotes/origin/main"), base)
         self.cli("chg", "start", change_id)
 
         receipt = self.root / ".wt" / "worktrees" / f"{change_id}.json"
@@ -192,9 +195,10 @@ class ManagedWTTests(unittest.TestCase):
             repo = self.project / name
             self.assertEqual(rows[name]["base"], base)
             self.assertEqual(self.git(self.task(change_id, name), "rev-parse", "HEAD"), base)
-            self.assertEqual(self.git(repo, "rev-parse", "origin/main"), base)
+            self.assertEqual(self.git(repo, "rev-parse", "refs/remotes/origin/main"), base)
             self.assertEqual(self.git(repo, "branch", "--show-current"), "main")
             self.assertEqual(self.git(repo, "rev-parse", "HEAD"), local_bases[name])
+            self.assertEqual(self.git(repo, "rev-parse", "refs/heads/main"), local_bases[name])
 
     def test_start_fetch_failure_creates_no_worktrees_or_manifest(self):
         change_id = IDS[0]
