@@ -162,6 +162,138 @@ class ManagedWTTests(unittest.TestCase):
         path.chmod(0o700)
         return path
 
+    def test_pr_single_repo_preview_rejects_wrong_branch_or_mapping(self):
+        change_id = IDS[0]
+        record = self.record(change_id)
+        record.write_text(record.read_text().replace('"wt-media-workspace", "wt-media-cloud"', '"wt-media-workspace"'))
+        self.commit(self.root)
+        self.assertIn("not ready", self.cli("chg", "pr", change_id, "--plan", success=False))
+        self.git(self.root, "remote", "add", "origin", "git@github.com:pilot/wt-media-workspace.git")
+        self.cli("chg", "start", change_id)
+        workspace = self.task(change_id)
+        (workspace / "pilot.txt").write_text("pilot")
+        self.assertIn("uncommitted", self.cli("chg", "pr", change_id, "--plan", success=False))
+        head = self.commit(workspace, upstream=False)
+        preview = self.cli("chg", "pr", change_id, "--plan")
+        self.assertIn(head, preview)
+        self.assertNotIn(NAMES[1], preview)
+        self.git(workspace, "switch", "--detach")
+        self.assertIn("branch mismatch", self.cli("chg", "pr", change_id, "--plan", success=False))
+        self.git(workspace, "switch", f"chg/{change_id}")
+        receipt = self.root / ".wt" / "worktrees" / f"{change_id}.json"
+        mapping = json.loads(receipt.read_text())
+        mapping["repositories"][NAMES[0]]["path"] = str(self.root)
+        write_receipt(receipt, mapping)
+        self.assertIn("identity", self.cli("chg", "pr", change_id, "--plan", success=False))
+
+    def test_pr_delivery_rehearsal(self):
+        change_id = IDS[0]
+        branch = f"chg/{change_id}"
+        remotes = {}
+        self.shim("codex", CODEX)
+        self.shim("gh", """\
+import json, os, sys, subprocess
+from pathlib import Path
+from urllib.parse import parse_qs, urlsplit
+args = sys.argv[1:]
+endpoint = urlsplit(args[args.index("api") + 1])
+_, owner, name, resource = endpoint.path.split("/")
+assert resource == "pulls" and owner == "pilot"
+directory = Path(os.environ["WT_TEST_BARRIER"])
+record = directory / (name + ".pr")
+if "--method" not in args:
+    query = parse_qs(endpoint.query)
+    assert query["base"] == ["main"] and query["state"] == ["open"]
+    assert query["head"][0].startswith("pilot:chg/")
+    if name == "wt-media-cloud" and (directory / "close-first").exists():
+        (directory / "wt-media-workspace.pr").unlink(missing_ok=True)
+    print(json.dumps([json.loads(record.read_text())] if record.exists() else []))
+else:
+    assert args[args.index("--method") + 1] == "POST"
+    assert not record.exists(), "duplicate create"
+    if (directory / ("fail-" + name)).exists():
+        sys.exit("injected create failure")
+    data = json.load(sys.stdin)
+    assert data["draft"] is True and data["base"] == "main"
+    assert data["head"].split("/")[1] in data["title"]
+    def ref(branch):
+        sha = subprocess.check_output(["git", "--git-dir", str(directory / (name + ".git")),
+                                      "rev-parse", branch], text=True).strip()
+        return {"ref": branch, "sha": sha, "repo": {"full_name": owner + "/" + name}}
+    pr = {"head": ref(data["head"]), "base": ref("main"), "state": "open", "draft": True,
+          "html_url": "https://github.com/pilot/" + name + "/pull/1"}
+    record.write_text(json.dumps(pr))
+    print(json.dumps(pr))
+""")
+        for name in NAMES[:2]:
+            repo = self.project / name
+            remote = self.project / f"{name}.git"
+            self.git(repo, "init", "--bare", str(remote))
+            url = f"https://github.com/pilot/{name}.git"
+            self.git(repo, "config", f"url.{remote}.insteadOf", url)
+            self.git(repo, "remote", "add", "origin", url)
+            self.git(repo, "push", "origin", "main")
+            remotes[name] = remote
+        self.cli("chg", "start", change_id, "--plan")
+        self.cli("chg", "start", change_id)
+        workspace = self.task(change_id)
+        cloud = self.task(change_id, NAMES[1])
+        self.cli("session", "start", change_id, "--prompt", "pilot")
+        self.cli("chg", "resume", change_id, workspace=workspace)
+        self.cli("session", "resume", change_id, "--checked", "--prompt", "continue")
+        self.assertIn("skip", self.cli("chg", "pr", change_id, "--plan"))
+        heads = {}
+        for path in (workspace, cloud):
+            (path / "pilot.txt").write_text(path.name)
+        (cloud / "go.mod").write_text("module pilot\n\ngo 1.18\n")
+        module = cloud / "internal" / "modules" / "pilot"
+        module.mkdir(parents=True)
+        (module / "pilot.go").write_text("package pilot\n")
+        heads[cloud.name] = self.commit(cloud, upstream=False)
+        (workspace / "tests").mkdir()
+        (workspace / "tests/test_pilot.py").write_text(
+            "from pathlib import Path\nimport unittest\nclass Pilot(unittest.TestCase):\n"
+            "    def test_marker(self): self.assertEqual(Path('pilot.txt').read_text(), 'wt-media-workspace')\n"
+        )
+        heads[workspace.name] = self.commit(workspace, upstream=False)
+        self.env["GOCACHE"] = str(self.project / "go-cache")
+        self.cli("chg", "verify", change_id, workspace=workspace)
+        before = [self.git(remote, "show-ref") for remote in remotes.values()]
+        preview = self.cli("chg", "pr", change_id, "--plan", workspace=workspace)
+        for head in heads.values():
+            self.assertIn(head, preview)
+        self.assertEqual(before, [self.git(remote, "show-ref") for remote in remotes.values()])
+        self.assertFalse(list(self.project.glob("*.pr")))
+        self.git(workspace, "push", "origin", branch)
+        self.assertIn("remote head", self.cli("chg", "pr", change_id, success=False))
+        self.assertFalse(list(self.project.glob("*.pr")))
+        self.git(cloud, "push", "origin", branch)
+        failure = self.project / f"fail-{cloud.name}"
+        failure.touch()
+        self.assertIn("injected create failure", self.cli("chg", "pr", change_id, success=False))
+        first = self.project / f"{workspace.name}.pr"
+        original = first.read_bytes()
+        failure.unlink()
+        self.assertIn("reuse", self.cli("chg", "pr", change_id, workspace=workspace))
+        self.assertEqual(first.read_bytes(), original)
+        for name, head in heads.items():
+            self.assertEqual(json.loads((self.project / f"{name}.pr").read_text())["head"]["sha"], head)
+        self.assertEqual(self.cli("chg", "pr", change_id).count(": reuse https://"), 2)
+        altered = json.loads(first.read_text())
+        altered["head"]["sha"] = heads[cloud.name]
+        first.write_text(json.dumps(altered))
+        self.assertIn("PR head differs", self.cli("chg", "pr", change_id, success=False))
+        first.write_bytes(original)
+        with self.subTest("existing PR closed during preflight"):
+            (self.project / "close-first").touch()
+            self.assertIn("PR changed", self.cli("chg", "pr", change_id, success=False))
+        (self.project / "close-first").unlink()
+        first.write_bytes(original)
+        with self.subTest("local revert leaves old remote head"):
+            self.git(cloud, "restore", "--source=main", "--staged", "--worktree", "--", ".")
+            self.commit(cloud, upstream=False)
+            self.assertIn("remote head", self.cli("chg", "pr", change_id, success=False))
+
     def test_second_repository_error_keeps_intent_and_retry_uses_pinned_base(self):
         change_id = IDS[0]
         git = shutil.which("git")

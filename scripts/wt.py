@@ -17,6 +17,7 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from scripts.chg import active_change, repo_state, selected_change
+from scripts.chg.pr import cmd_pr
 from scripts.chg.resume import cmd_resume
 from scripts.chg.start import cmd_start
 from scripts.chg.verify import risk_note, scenarios_for
@@ -195,7 +196,7 @@ def main(argv: list[str] | None = None) -> int:
     status.add_argument("--change")
     chg = commands.add_parser("chg")
     chg_commands = chg.add_subparsers(dest="chg_command", required=True)
-    for name in ("start", "resume", "verify"):
+    for name in ("start", "resume", "verify", "pr"):
         part = chg_commands.add_parser(name)
         part.add_argument("change_id")
         if name != "resume":
@@ -229,6 +230,9 @@ def main(argv: list[str] | None = None) -> int:
                 cmd_start(change, args.plan)
             elif args.chg_command == "resume":
                 cmd_resume(change)
+            elif args.chg_command == "pr":
+                with scenario_writer(ROOT, change.change_id, args.plan) as fd:
+                    cmd_pr(change, args.plan, ROOT, (fd,) if fd is not None else ())
             else:
                 with scenario_writer(ROOT, change.change_id, args.plan) as fd:
                     run_scenario(fd, cmd_verify, change, args.plan, ROOT, args.existing_checkout)

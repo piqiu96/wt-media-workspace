@@ -26,7 +26,7 @@ Runtime code is owned by `wt-media-cloud`, `wt-media-agent`, and `wt-media-deskt
 - `scripts/lib/workspace_config.py`: standard-library reader for the two configuration files.
 - `scripts/prepare_ai_workspace.py`: regenerate the execution snapshot.
 - `scripts/wt.py`: the CLI for CHG navigation, worktrees, Codex sessions, and development scenarios.
-- `scripts/chg/`: the three CHG verbs and their shared preconditions, called by `scripts/wt.py`.
+- `scripts/chg/`: CHG commands and their shared preconditions, called by `scripts/wt.py`.
 - `scripts/docs/check.py`: documentation governance checker.
 - `scripts/dev/local_env.py`: local environment implementation behind `bin/control.sh`.
 - `scripts/verify/`: repository verification entries and gates.
@@ -99,6 +99,7 @@ python3 scripts/wt.py chg start CHG-YYYYMMDD-NNN [--plan]
 python3 scripts/wt.py chg remove CHG-YYYYMMDD-NNN [--plan]
 python3 scripts/wt.py chg resume CHG-YYYYMMDD-NNN
 python3 scripts/wt.py chg verify CHG-YYYYMMDD-NNN [--plan] [--existing-checkout]
+python3 scripts/wt.py chg pr CHG-YYYYMMDD-NNN [--plan]
 python3 scripts/wt.py dev fast|repo|integration|e2e|real|example [--repo wt-media-cloud] [--change CHG-ID] [--plan]
 python3 scripts/wt.py test fast|repo|integration|e2e|real [--repo wt-media-cloud] [--change CHG-ID] [--plan]
 ```
@@ -106,6 +107,8 @@ python3 scripts/wt.py test fast|repo|integration|e2e|real [--repo wt-media-cloud
 `chg start` provisions `.worktrees/<CHG-ID>/<repository>` next to the main Workspace repository. The Workspace worktree is the execution root. `affected_repos` authorizes the partner worktrees. Register the approved record on Workspace `origin/main` and confirm the local `origin/main` tracking refs before starting. The command pins those exact commits, checks archived dependency commits against each repository's local `main`, and leaves the main checkouts on their existing branches. If an old archive lacks commit evidence, record the reviewed SHAs in `dependency_merge_commits`.
 
 After `chg start` prepares the workspace and execution context, use `session start <CHG> --prompt "..."` to run the first Codex turn.
+
+Run `chg pr <CHG> --plan` after committing the changes in the managed worktrees. The local preview compares each branch with its `origin/main` tracking ref and reports the source and target SHAs. To open draft PRs, push the intended CHG branches separately and run `chg pr <CHG>` with an authenticated GitHub CLI. WT checks the live `origin` refs and existing open PRs before creating any draft. Each changed repository gets a link under the same CHG ID. After a partial failure, rerun to reuse matching open PRs and finish the remaining repositories.
 
 Start again after correcting a creation failure. WT reconciles existing worktrees against the pinned paths, Git registrations, branch and HEAD before creating the remaining trees. WT can repair an owned Git initialization that left a missing directory or missing tracked files. It preserves ambiguous paths, branches and other local changes for review.
 
