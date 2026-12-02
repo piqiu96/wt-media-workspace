@@ -41,6 +41,21 @@ risk: M
 
 未测正式 App UI 双任务、真实运行服务集成/E2E、整机断电、OS 重启、并行研发直至业务完成和外部副作用幂等。正式 App 写入协调覆盖 WT 租约，App 直接打开其他写入线程由操作者协调。
 
+### 本地 main 增量验收（2026-12-02）
+
+`e6ccf40` 提交 `chg remove`，`da62617` 提交 `chg pr`。本轮使用本地 `main`，生产仓库没有推送或创建 PR。
+
+| 检查 | 实测结果 |
+| --- | --- |
+| 双仓预运行 | 从 `da62617` 取正式 WT 入口，在临时 Workspace 和 Cloud 执行 `chg start --plan`、`chg start`、真实 `session start`、`chg resume`、真实 `session resume` 和 `chg verify`，各步退出 0。两次 Codex 回合使用同一原生 UUID。确认 Git 远端为本地 bare 仓，GitHub PR 响应由测试替身提供。 |
+| PR 预览与执行 | 临时 Workspace HEAD `fd06a928435681c3df237fa20cf0e83c5b924736`，Cloud HEAD `96e689d85b056c66ffeb711a0567a3d8f9b7ab0f`。空差异预览逐仓跳过，有差异预览给出两个 HEAD，前后远端引用及 PR 记录一致。Cloud 分支未推送时退出 1，两仓均未创建 PR。 |
+| 跨仓失败与重试 | 注入第二仓创建失败，Workspace 生成一个模拟 Draft PR，命令退出 1。重试复用该 PR，补建 Cloud PR，逐仓回读两个 HEAD 匹配，退出 0。再执行一次复用两条记录。 |
+| 独立审查 | 审查复现了本地撤回后漏报旧远端 HEAD，以及复用时漏报已关闭 PR。两项均先补失败用例，再修复并复审通过。预运行中，远端 HEAD 滞后、回执 SHA 不符、复用前 PR 关闭均按预期退出 1。 |
+| 主工作区门禁 | 在 `da62617` 上运行 `wt chg verify CHG-20261202-133 --existing-checkout` 退出 1。235 项单测中 232 通过、2 失败、1 跳过。两项失败均来自 `test_verify_m0_config`，单独执行 `verify_m0_config.py --main-repositories` 复现同一版本差异。Delivery、AI Workspace、Product/Master、Skill、文档和 control 入口分别复核通过。 |
+| Workspace 单仓门禁 | 用同一 `da62617` 在临时 clone 的 linked worktree 运行相同 `chg verify` 命令，退出 0。231 项单测中 212 通过、19 跳过，全部后续 Workspace 门禁通过。临时目录只含 Workspace，AI Workspace 报告三个运行仓缺席及其入口未检查，共 6 条提示。 |
+
+`133` 保留 `VERIFYING`。后续由 Workspace 的 Contract Map 维护方核对 Cloud 提供的 `2026.12.01.1` 与 Cloud Web、Desktop 消费关系并同步登记，再复跑上述两个失败入口。本轮只复核漂移，未修改 Contract。
+
 ## References
 
 - `docs/engineering/specs/wt-engineering-delivery-governance.md`
