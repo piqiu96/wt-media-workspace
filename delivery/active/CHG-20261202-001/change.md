@@ -1,7 +1,7 @@
 ---
 id: CHG-20261202-001
 parent: none
-status: IMPLEMENTING
+status: PLANNED
 depends_on: []
 affected_repos: ["wt-media-workspace"]
 risk: H
