@@ -12,13 +12,15 @@ if str(ROOT) not in sys.path:
 
 from scripts.lib.change_metadata import CHANGE_ID_RE, ChangeMetadata, read_change
 from scripts.lib.worktrees import (
-    WORKSPACE, WTError, git, git_result, main_repositories, managed_paths, manifest, repositories,
+    WORKSPACE, WTError, authorized_names, git, git_result, main_repositories, main_workspace,
+    managed_paths, manifest, manifest_paths, present, repositories, require_task_scope, tree_head,
+    worktree_list,
 )
 
 
 def change_path(change_id: str, root: Path = ROOT) -> Path:
     if not CHANGE_ID_RE.fullmatch(change_id):
-        raise WTError(f"invalid CHG id: {change_id}")
+        raise WTError(f"invalid CHG id: {change_id}; use CHG-YYYYMMDD-NNN from delivery/LEDGER.md")
     return root / "delivery" / "active" / change_id / "change.md"
 
 
@@ -44,6 +46,57 @@ def selected_change(root: Path = ROOT) -> str | None:
         return None
     match = re.search(r"^- Current CHG: `(CHG-\d{8}-\d{3})`", context.read_text(encoding="utf-8"), re.MULTILINE)
     return match.group(1) if match else None
+
+
+def registered_change(root: Path, change_id: str, *, archived: bool = False) -> ChangeMetadata:
+    require_task_scope(root, change_id)
+    main = main_workspace(root)
+    path = change_path(change_id, main)
+    if archived and not path.is_file():
+        path = main / "delivery" / "completed" / change_id / "change.md"
+    if not path.is_file():
+        raise WTError(f"CHG not found: {change_id}; check delivery/LEDGER.md and the CHG ID")
+    change = read_change(path)
+    if change.change_id != change_id:
+        raise WTError(f"{path}: CHG identity mismatch; check the registered record")
+    if not archived and change.status not in {"IMPLEMENTING", "VERIFYING"}:
+        raise WTError(f"{change_id} is {change.status}; check the active delivery record")
+    return change
+
+
+def chg_status(root: Path, change: ChangeMetadata, repo: str | None) -> None:
+    names = authorized_names(change)
+    if repo is not None and repo not in names:
+        raise WTError(f"{repo} is outside {change.change_id}; choose from {', '.join(sorted(names))}")
+    data = manifest(root, change.change_id)
+    print(f"{change.change_id} {change.status}")
+    if data and set(data["repositories"]) != names:
+        raise WTError("registered repository scope differs from the CHG; review its receipt")
+    errors = []
+    for name in sorted({repo} if repo else names):
+        if not data:
+            print(f"{name}: no managed worktree")
+            continue
+        try:
+            path = manifest_paths(root, change.change_id, data, name)[name]
+            row = data["repositories"][name]
+            if row.get("cleanup") == "removed" or data["phase"] == "removed":
+                if present(path) or path in worktree_list(Path(row["source"])):
+                    raise WTError(f"{path}: reappeared after removal; inspect its Git registration")
+                print(f"{name}: removed")
+            elif data["phase"] == "preparing" or row.get("cleanup") == "removing":
+                print(f"{name}: {row.get('cleanup', data['phase'])} {path}")
+            elif not present(path):
+                raise WTError(f"{name}: missing managed worktree at {path}; inspect git worktree list")
+            else:
+                head = tree_head(path, row, change.change_id)
+                dirty = git(path, "status", "--porcelain")
+                print(f"{name}: {git(path, 'branch', '--show-current')}@{head} "
+                      f"{'dirty' if dirty else 'clean'} {path}")
+        except WTError as exc:
+            errors.append(str(exc))
+    if errors:
+        raise WTError("\n".join(errors))
 
 
 def repo_state(repo: Path) -> tuple[str, str, str]:

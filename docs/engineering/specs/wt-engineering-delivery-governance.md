@@ -139,7 +139,7 @@ CHG 必需字段沿用现有最小元数据：id、parent、status、depends_on�
 - 每个受影响仓库一个独立 Worktree；
 - 每个仓库可以有独立 commit 和 PR；
 - PR 仍引用同一个 CHG ID；
-- `wt chg pr <CHG> --plan` 预览各受管仓的分支与 SHA。按仓推送 CHG 分支后，`wt chg pr <CHG>` 核对远端引用，逐仓创建 Draft PR 或复用匹配的开放 PR。
+- `wt chg start` 一次准备登记的全部工作树。`wt chg status` 可查看整组或指定仓。`wt chg pr <CHG> --repo <仓> --plan` 预览选中交付仓的分支与 SHA。推送该分支后去掉 `--plan`，WT 核对远端并创建待审 PR 或返回已有开放 PR。后续提交推送至同一分支，在 GitHub 核对最新提交、CI 和审查后合并，同步本地 main。
 - CHG 只有在所有受影响仓库均满足合入和验收要求后才 DONE。
 
 同一 CHG 默认由 Workspace 主控 Session 统一操作多个 Worktree。若启用子 Agent/多个写入执行器，必须明确文件/模块责任和锁；同一文件或共享 Contract 同时只能有一个写入责任方。
@@ -264,8 +264,9 @@ wt chg create
 wt chg start CHG-...
 wt chg resume CHG-...
 wt chg verify CHG-...
-wt chg pr CHG-... [--plan]
-wt chg remove CHG-...
+wt chg status CHG-... [--repo cloud]
+wt chg pr CHG-... --repo cloud [--plan]
+wt chg remove CHG-... [--repo cloud] [--plan]
 wt worktree list
 wt batch start
 wt batch status

@@ -133,13 +133,14 @@ class ManagedWTTests(unittest.TestCase):
     def task(self, change_id, name=NAMES[0]):
         return self.project / ".worktrees" / change_id / name
 
-    def cli(self, *args, workspace=None, success=True):
+    def cli(self, *args, workspace=None, success=True, usage_error=False):
         workspace = workspace or self.root
         result = subprocess.run(
             [sys.executable, str(workspace / "scripts" / "wt.py"), *args],
             cwd=workspace, env=self.env, capture_output=True, text=True, timeout=25,
         )
-        self.assertEqual(result.returncode, 0 if success else 1, result.stdout + result.stderr)
+        expected = 0 if success else 1
+        self.assertEqual(result.returncode, 2 if usage_error else expected, result.stdout + result.stderr)
         return result.stdout + result.stderr
 
     def launch(self, *args):
@@ -167,24 +168,28 @@ class ManagedWTTests(unittest.TestCase):
         record = self.record(change_id)
         record.write_text(record.read_text().replace('"wt-media-workspace", "wt-media-cloud"', '"wt-media-workspace"'))
         self.commit(self.root)
-        self.assertIn("not ready", self.cli("chg", "pr", change_id, "--plan", success=False))
+        def preview(success=True):
+            return self.cli("chg", "pr", change_id, "--repo", "workspace", "--plan", success=success)
+        self.assertIn("--repo", self.cli("chg", "pr", change_id, "--plan", usage_error=True))
+        self.assertIn("not ready", preview(False))
         self.git(self.root, "remote", "add", "origin", "git@github.com:pilot/wt-media-workspace.git")
         self.cli("chg", "start", change_id)
         workspace = self.task(change_id)
         (workspace / "pilot.txt").write_text("pilot")
-        self.assertIn("uncommitted", self.cli("chg", "pr", change_id, "--plan", success=False))
+        self.assertIn("uncommitted", preview(False))
+        self.assertIn("uncommitted", self.cli("chg", "pr", change_id, "--repo", "workspace", success=False))
         head = self.commit(workspace, upstream=False)
-        preview = self.cli("chg", "pr", change_id, "--plan")
-        self.assertIn(head, preview)
-        self.assertNotIn(NAMES[1], preview)
+        output = preview()
+        self.assertIn(head, output)
+        self.assertNotIn(NAMES[1], output)
         self.git(workspace, "switch", "--detach")
-        self.assertIn("branch mismatch", self.cli("chg", "pr", change_id, "--plan", success=False))
+        self.assertIn("branch mismatch", preview(False))
         self.git(workspace, "switch", f"chg/{change_id}")
         receipt = self.root / ".wt" / "worktrees" / f"{change_id}.json"
         mapping = json.loads(receipt.read_text())
         mapping["repositories"][NAMES[0]]["path"] = str(self.root)
         write_receipt(receipt, mapping)
-        self.assertIn("identity", self.cli("chg", "pr", change_id, "--plan", success=False))
+        self.assertIn("identity", preview(False))
 
     def test_pr_delivery_rehearsal(self):
         change_id = IDS[0]
@@ -205,22 +210,27 @@ if "--method" not in args:
     query = parse_qs(endpoint.query)
     assert query["base"] == ["main"] and query["state"] == ["open"]
     assert query["head"][0].startswith("pilot:chg/")
-    if name == "wt-media-cloud" and (directory / "close-first").exists():
-        (directory / "wt-media-workspace.pr").unlink(missing_ok=True)
-    print(json.dumps([json.loads(record.read_text())] if record.exists() else []))
+    rows = [json.loads(record.read_text())] if record.exists() else []
+    if rows and (directory / "follow-push").exists():
+        rows[0]["head"]["sha"] = subprocess.check_output(
+            ["git", "--git-dir", str(directory / (name + ".git")), "rev-parse", rows[0]["head"]["ref"]],
+            text=True).strip()
+    if rows and (directory / "close-first").exists():
+        record.unlink()
+    print(json.dumps(rows))
 else:
     assert args[args.index("--method") + 1] == "POST"
     assert not record.exists(), "duplicate create"
     if (directory / ("fail-" + name)).exists():
         sys.exit("injected create failure")
     data = json.load(sys.stdin)
-    assert data["draft"] is True and data["base"] == "main"
+    assert data["draft"] is False and data["base"] == "main"
     assert data["head"].split("/")[1] in data["title"]
     def ref(branch):
         sha = subprocess.check_output(["git", "--git-dir", str(directory / (name + ".git")),
                                       "rev-parse", branch], text=True).strip()
         return {"ref": branch, "sha": sha, "repo": {"full_name": owner + "/" + name}}
-    pr = {"head": ref(data["head"]), "base": ref("main"), "state": "open", "draft": True,
+    pr = {"head": ref(data["head"]), "base": ref("main"), "state": "open", "draft": False,
           "html_url": "https://github.com/pilot/" + name + "/pull/1"}
     record.write_text(json.dumps(pr))
     print(json.dumps(pr))
@@ -241,7 +251,15 @@ else:
         self.cli("session", "start", change_id, "--prompt", "pilot")
         self.cli("chg", "resume", change_id, workspace=workspace)
         self.cli("session", "resume", change_id, "--checked", "--prompt", "continue")
-        self.assertIn("skip", self.cli("chg", "pr", change_id, "--plan"))
+        def pr(repo, *options, success=True):
+            return self.cli("chg", "pr", change_id, "--repo", repo, *options, success=success)
+        self.assertIn("skip", pr("cloud", "--plan"))
+        self.assertIn("unknown repository", pr("typo", success=False))
+        self.assertIn("outside", pr("agent", success=False))
+        self.assertIn("CHG not found", self.cli("chg", "status", "CHG-20000101-999", success=False))
+        self.assertIn(cloud.name, self.cli("chg", "status", change_id))
+        self.assertIn(workspace.name, self.cli("chg", "status", change_id))
+        self.assertNotIn(str(workspace), self.cli("chg", "status", change_id, "--repo", "cloud"))
         heads = {}
         for path in (workspace, cloud):
             (path / "pilot.txt").write_text(path.name)
@@ -259,40 +277,50 @@ else:
         self.env["GOCACHE"] = str(self.project / "go-cache")
         self.cli("chg", "verify", change_id, workspace=workspace)
         before = [self.git(remote, "show-ref") for remote in remotes.values()]
-        preview = self.cli("chg", "pr", change_id, "--plan", workspace=workspace)
-        for head in heads.values():
-            self.assertIn(head, preview)
+        for name, head in heads.items():
+            self.assertIn(head, pr(name, "--plan"))
         self.assertEqual(before, [self.git(remote, "show-ref") for remote in remotes.values()])
         self.assertFalse(list(self.project.glob("*.pr")))
         self.git(workspace, "push", "origin", branch)
-        self.assertIn("remote head", self.cli("chg", "pr", change_id, success=False))
+        self.assertIn("remote branch missing", pr("cloud", success=False))
         self.assertFalse(list(self.project.glob("*.pr")))
         self.git(cloud, "push", "origin", branch)
         failure = self.project / f"fail-{cloud.name}"
         failure.touch()
-        self.assertIn("injected create failure", self.cli("chg", "pr", change_id, success=False))
+        self.assertIn("injected create failure", pr("cloud", success=False))
+        self.assertFalse(list(self.project.glob("*.pr")))
+        self.assertIn("created", pr("workspace"))
         first = self.project / f"{workspace.name}.pr"
         original = first.read_bytes()
         failure.unlink()
-        self.assertIn("reuse", self.cli("chg", "pr", change_id, workspace=workspace))
+        self.assertIn("reuse", pr("workspace"))
+        self.assertIn("created", pr("cloud"))
         self.assertEqual(first.read_bytes(), original)
         for name, head in heads.items():
             self.assertEqual(json.loads((self.project / f"{name}.pr").read_text())["head"]["sha"], head)
-        self.assertEqual(self.cli("chg", "pr", change_id).count(": reuse https://"), 2)
+        self.assertIn(": reuse https://", pr("cloud"))
         altered = json.loads(first.read_text())
         altered["head"]["sha"] = heads[cloud.name]
         first.write_text(json.dumps(altered))
-        self.assertIn("PR head differs", self.cli("chg", "pr", change_id, success=False))
+        self.assertIn("PR head differs", pr("workspace", success=False))
         first.write_bytes(original)
         with self.subTest("existing PR closed during preflight"):
             (self.project / "close-first").touch()
-            self.assertIn("PR changed", self.cli("chg", "pr", change_id, success=False))
+            self.assertIn("PR changed", pr("workspace", success=False))
         (self.project / "close-first").unlink()
         first.write_bytes(original)
         with self.subTest("local revert leaves old remote head"):
             self.git(cloud, "restore", "--source=main", "--staged", "--worktree", "--", ".")
             self.commit(cloud, upstream=False)
-            self.assertIn("remote head", self.cli("chg", "pr", change_id, success=False))
+            self.assertIn("remote head", pr("cloud", success=False))
+        (cloud / "follow-up").touch()
+        self.commit(cloud, upstream=False)
+        main_before = self.git(remotes[cloud.name], "rev-parse", "main")
+        self.git(cloud, "push", "origin", branch)
+        (self.project / "follow-push").touch()
+        (workspace / "unrelated-dirty").touch()
+        self.assertIn(f"reuse https://github.com/pilot/{cloud.name}/pull/1", pr("cloud"))
+        self.assertEqual(self.git(remotes[cloud.name], "rev-parse", "main"), main_before)
 
     def test_second_repository_error_keeps_intent_and_retry_uses_pinned_base(self):
         change_id = IDS[0]
@@ -316,6 +344,46 @@ os.execv({git!r}, [{git!r}, *args])
         self.assertEqual(self.git(self.task(change_id, NAMES[1]), "rev-parse", "HEAD"), base)
         self.assertIn("existing worktrees verified", self.cli("chg", "start", change_id))
         self.assertEqual(self.git(self.root, "branch", "--show-current"), "main")
+
+    def test_cloud_only_scope_and_partial_cleanup(self):
+        change_id = IDS[0]
+        record = self.record(change_id)
+        record.write_text(record.read_text().replace('"wt-media-workspace", "wt-media-cloud"', '"wt-media-cloud"'))
+        self.commit(self.root)
+        self.cli("chg", "start", change_id, "--repo", "cloud", usage_error=True)
+        self.cli("chg", "start", change_id)
+        workspace = self.task(change_id)
+        cloud = self.task(change_id, NAMES[1])
+        self.assertEqual(set(workspace.parent.iterdir()), {workspace, cloud})
+        moved = self.project / "temporarily-moved"
+        cloud.rename(moved)
+        self.assertIn("missing managed worktree", self.cli("chg", "status", change_id, "--repo", "cloud", success=False))
+        self.assertIn("clean", self.cli("chg", "status", change_id, "--repo", "workspace"))
+        moved.rename(cloud)
+        self.assertIn("outside delivery scope", self.cli("chg", "pr", change_id, "--repo", "workspace", success=False))
+        archive = self.root / "delivery" / "completed" / change_id / "change.md"
+        archive.parent.mkdir(parents=True)
+        archive.write_text(record.read_text().replace("IMPLEMENTING", "DONE"))
+        record.unlink()
+        self.commit(self.root)
+        dirty = workspace / "preserve"
+        dirty.touch()
+        self.cli("chg", "remove", change_id, "--repo", "cloud", "--plan")
+        self.assertTrue(cloud.is_dir())
+        self.cli("chg", "remove", change_id, "--repo", "cloud")
+        self.assertFalse(cloud.exists())
+        self.assertTrue(dirty.exists())
+        self.assertIn("removed", self.cli("chg", "status", change_id, "--repo", "cloud"))
+        self.assertIn("dirty", self.cli("chg", "status", change_id, "--repo", "workspace"))
+        self.cli("chg", "remove", change_id, "--repo", "cloud")
+        cloud.mkdir()
+        self.assertIn("reappeared", self.cli("chg", "remove", change_id, "--repo", "cloud", success=False))
+        cloud.rmdir()
+        dirty.unlink()
+        (workspace / ".ai" / "CURRENT_CONTEXT.md").unlink()
+        self.cli("chg", "remove", change_id)
+        self.assertFalse(workspace.parent.exists())
+        self.assertEqual(self.cli("chg", "status", change_id).count(": removed"), 2)
 
     def test_worktree_creation_reconciles_after_parent_is_killed(self):
         change_id = IDS[0]

@@ -96,10 +96,11 @@ Run from the primary Workspace or the CHG's Workspace worktree with Python 3. Ma
 ```text
 python3 scripts/wt.py status [--change CHG-YYYYMMDD-NNN]
 python3 scripts/wt.py chg start CHG-YYYYMMDD-NNN [--plan]
-python3 scripts/wt.py chg remove CHG-YYYYMMDD-NNN [--plan]
+python3 scripts/wt.py chg status CHG-YYYYMMDD-NNN [--repo cloud]
+python3 scripts/wt.py chg remove CHG-YYYYMMDD-NNN [--repo cloud] [--plan]
 python3 scripts/wt.py chg resume CHG-YYYYMMDD-NNN
 python3 scripts/wt.py chg verify CHG-YYYYMMDD-NNN [--plan] [--existing-checkout]
-python3 scripts/wt.py chg pr CHG-YYYYMMDD-NNN [--plan]
+python3 scripts/wt.py chg pr CHG-YYYYMMDD-NNN --repo cloud [--plan]
 python3 scripts/wt.py dev fast|repo|integration|e2e|real|example [--repo wt-media-cloud] [--change CHG-ID] [--plan]
 python3 scripts/wt.py test fast|repo|integration|e2e|real [--repo wt-media-cloud] [--change CHG-ID] [--plan]
 ```
@@ -108,11 +109,15 @@ python3 scripts/wt.py test fast|repo|integration|e2e|real [--repo wt-media-cloud
 
 After `chg start` prepares the workspace and execution context, use `session start <CHG> --prompt "..."` to run the first Codex turn.
 
-Run `chg pr <CHG> --plan` after committing the changes in the managed worktrees. The local preview compares each branch with its `origin/main` tracking ref and reports the source and target SHAs. To open draft PRs, push the intended CHG branches separately and run `chg pr <CHG>` with an authenticated GitHub CLI. WT checks the live `origin` refs and existing open PRs before creating any draft. Each changed repository gets a link under the same CHG ID. After a partial failure, rerun to reuse matching open PRs and finish the remaining repositories.
+`chg status <CHG>` shows the execution root and registered partner repositories. Add `--repo` to inspect one. Commands with a repository selector accept the configured short names (`cloud`, `agent`, `desktop`, `workspace`) and their full `wt-media-…` names.
+
+After committing, preview one delivery repository with `chg pr <CHG> --repo cloud --plan`. Push the worktree's CHG branch to `origin`, then run `chg pr <CHG> --repo cloud` with an authenticated GitHub CLI. WT checks the clean worktree, live base and head, then creates a ready-for-review PR to `main` or returns the matching open PR's URL. An existing draft keeps its status. Push later commits to the same branch to update that PR. For each changed repository, review its latest head, CI and approvals on GitHub, merge through the PR, then synchronize local `main` with `git pull --ff-only origin main`.
 
 Start again after correcting a creation failure. WT reconciles existing worktrees against the pinned paths, Git registrations, branch and HEAD before creating the remaining trees. WT can repair an owned Git initialization that left a missing directory or missing tracked files. It preserves ambiguous paths, branches and other local changes for review.
 
 From the primary Workspace, run `chg remove <CHG> --plan` to check the entire group for active writers, an archived `DONE` record on `origin/main`, merged HEADs, and dirty, ignored or unknown files. Review local artifacts before cleanup, including the generated `.ai/CURRENT_CONTEXT.md`. Run `chg remove <CHG>` to remove eligible worktrees and retain branch refs and machine receipts.
+
+Use `chg remove <CHG> --repo cloud` to remove only the Cloud worktree under the same archive and merge gates. `chg status <CHG>` distinguishes recorded removals from missing paths. A later whole-group removal checks the remaining trees and removes the group directory after the last tree.
 
 `chg resume` regenerates the navigation snapshot and prints the checkpoint, references and Git state. A linked checkout generates its own snapshot. The primary checkout also retains its existing execution Skill generation. For an established CHG without a manifest, `chg verify --existing-checkout` explicitly selects the current workflow. Linked checkouts without a manifest can navigate their local Workspace and have no implicit partner paths. `chg verify` uses the CHG's risk, affected repositories and optional `verify_scenarios`. From the main Workspace, `status` displays the primary checkouts and all registered CHGs. Within a managed worktree, `dev`, `test` and `status` use that CHG's mapping automatically.
 

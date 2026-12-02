@@ -12,7 +12,7 @@
 | `scripts/chg/start.py` | CHG 动词 | `wt chg start`：依赖与共享范围预检，准备隔离工作树 | 由 `scripts/wt.py` 调用 |
 | `scripts/chg/resume.py` | CHG 动词 | `wt chg resume`：重生成上下文、报告 main 漂移与 checkpoint | 由 `scripts/wt.py` 调用 |
 | `scripts/chg/verify.py` | CHG 动词 | `wt chg verify` 的风险→场景策略 | 由 `scripts/wt.py` 调用 |
-| `scripts/chg/pr.py` | CHG 动词 | 校验受管分支，逐仓预览、创建或复用 PR | 由 `scripts/wt.py chg pr` 调用 |
+| `scripts/chg/pr.py` | CHG 动词 | 校验指定交付仓的受管分支，预览、创建或复用指向 main 的 PR | 由 `scripts/wt.py chg pr <CHG> --repo <仓>` 调用 |
 | `scripts/docs/check.py` | 校验入口 | 文档分类、索引、标记与相对链接检查 | `python3 scripts/docs/check.py` |
 | `scripts/dev/local_env.py` | 实现 | `bin/control.sh` 下游：本地环境启停、状态、验收与 DMG；包含合成 Worker／调度器及 Local Agent 下载循环，Desktop 打包调用其版本/身份正式入口，不启动发现调度器 | `python3 scripts/dev/local_env.py <verb>` |
 | `scripts/lib/change_metadata.py` | 库 | 新/旧格式 CHG 元数据解析 | 不直接执行 |
