@@ -8,4 +8,3 @@ Completed or superseded slices leave this index after their remaining work has a
 |---|---|---|---|
 | CHG-20261126-130 | B站发布与画中画全流程验收 | VERIFYING | wt-media-cloud |
 | CHG-20261129-132 | 运营文件、资源库与封面生命周期 | VERIFYING | wt-media-cloud |
-| CHG-20261202-001 | WT CHG 机制正确性修复与双任务验收 | PLANNED | wt-media-workspace |
