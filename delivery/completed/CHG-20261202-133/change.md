@@ -1,9 +1,10 @@
 ---
 id: CHG-20261202-133
 parent: none
-status: VERIFYING
+status: DONE
 depends_on: []
 affected_repos: ["wt-media-workspace"]
+merge_commits: {"wt-media-workspace":"ea31eb60c91dd1df25aef4e9c736b63fb2c24ecb"}
 risk: M
 ---
 
@@ -27,7 +28,7 @@ risk: M
 
 ## Verification
 
-2026-12-02，治理分支验收到 `VERIFYING`。以下为本轮实测结果。
+2026-12-02，正式交付通过 [PR #75](https://github.com/piqiu96/wt-media-workspace/pull/75) 合入 Workspace `main`。最终结论、四仓核对和命令验收见 [验收报告](evidence/final-report.md)。以下保留各阶段实测结果。
 
 | 项目 | 结果 |
 | --- | --- |

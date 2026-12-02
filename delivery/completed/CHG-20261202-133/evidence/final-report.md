@@ -1,6 +1,6 @@
 # CHG-20261202-133 验收报告
 
-2026-12-02，Workspace 实现提交 `7b818c9d` 通过本地验收。正式交付使用 `chg/CHG-20261202-133` → `main` 的 [PR #75](https://github.com/piqiu96/wt-media-workspace/pull/75)。本报告随该 PR 送审。合并、主仓同步和归档以 GitHub 合并记录及后续 Delivery 记录为准。
+2026-12-02，Workspace 实现提交 `7b818c9d` 通过本地验收。报告随功能分支推送至 `8807d0f4`，同一 PR 自动更新，该提交的 GitHub `Workspace checks` 通过。北京时间 20:01，维护者将 [PR #75](https://github.com/piqiu96/wt-media-workspace/pull/75) 合入 `main`。本地 Workspace 已快进到合并提交 `ea31eb60c91dd1df25aef4e9c736b63fb2c24ecb`。
 
 ## 命令和文件
 
@@ -24,4 +24,6 @@
 | PR 回归 | 使用 bare 远端和 `gh` 替身验证指定仓建 PR、复用开放 PR、后续推送回读最新 HEAD、错误仓和 CHG、未提交、未推送、远端分支不存在、API 失败，以及创建前后 `main` 引用一致。 |
 | 正式 PR | 功能分支承接 `e6ccf40`、`da62617`、`8fbf825`、`afc536e` 四个提交。创建 PR #75 时 GitHub 回读来源 `7b818c9d`、目标 `7e25e61`，状态为开放、可审查。 |
 
-合并前由审查者核对 PR 最新 HEAD、该提交对应的 CI 和审查意见。合并后同步本地 `main`，核对合并提交再归档。本次验收范围为 WT 治理命令，业务 E2E 与正式 App 双任务 UI 未在本轮执行。
+正式命令 `python3 scripts/wt.py chg pr CHG-20261202-133 --repo workspace` 在合并前回读 `8807d0f4` 并返回原 PR #75，退出 0。合并后再次运行全系统 M0，四仓核对通过，退出 0。唯一交付仓为 Workspace。
+
+本次验收范围为 WT 治理命令，业务 E2E 与正式 App 双任务 UI 未在本轮执行。
