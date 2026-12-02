@@ -86,6 +86,9 @@ class ManagedWTTests(unittest.TestCase):
             self.git(repo, "init", "-b", "main")
             self.git(repo, "config", "user.name", "WT Test")
             self.git(repo, "config", "user.email", "wt@example.test")
+            remote = self.project / f"{name}.git"
+            self.git(repo, "init", "--bare", str(remote))
+            self.git(repo, "remote", "add", "origin", str(remote))
             (repo / ".gitignore").write_text(".wt/\n.ai/\nignored/\n")
             if repo != self.root:
                 self.commit(repo)
@@ -124,7 +127,7 @@ class ManagedWTTests(unittest.TestCase):
         self.git(repo, "commit", "-qm", "fixture")
         head = self.git(repo, "rev-parse", "HEAD")
         if upstream:
-            self.git(repo, "update-ref", "refs/remotes/origin/main", head)
+            self.git(repo, "push", "origin", "main")
         return head
 
     def record(self, change_id):
@@ -163,6 +166,52 @@ class ManagedWTTests(unittest.TestCase):
         path.chmod(0o700)
         return path
 
+    def test_start_pins_fresh_remote_bases_without_moving_local_main(self):
+        change_id = IDS[0]
+        local_bases = {}
+        remote_bases = {}
+        for name in NAMES[:2]:
+            repo = self.project / name
+            remote = self.project / f"{name}.git"
+            local_bases[name] = self.git(repo, "rev-parse", "HEAD")
+            self.git(repo, "switch", "-c", "upstream-update")
+            (repo / "remote-update").touch()
+            remote_bases[name] = self.commit(repo, upstream=False)
+            self.git(repo, "push", str(remote), "HEAD:refs/heads/main")
+            self.git(repo, "switch", "main")
+            self.assertEqual(self.git(repo, "rev-parse", "origin/main"), local_bases[name])
+
+        self.cli("chg", "start", change_id, "--plan")
+        for name, base in local_bases.items():
+            self.assertEqual(self.git(self.project / name, "rev-parse", "origin/main"), base)
+        self.cli("chg", "start", change_id)
+
+        receipt = self.root / ".wt" / "worktrees" / f"{change_id}.json"
+        rows = json.loads(receipt.read_text())["repositories"]
+        for name, base in remote_bases.items():
+            repo = self.project / name
+            self.assertEqual(rows[name]["base"], base)
+            self.assertEqual(self.git(self.task(change_id, name), "rev-parse", "HEAD"), base)
+            self.assertEqual(self.git(repo, "rev-parse", "origin/main"), base)
+            self.assertEqual(self.git(repo, "branch", "--show-current"), "main")
+            self.assertEqual(self.git(repo, "rev-parse", "HEAD"), local_bases[name])
+
+    def test_start_fetch_failure_creates_no_worktrees_or_manifest(self):
+        change_id = IDS[0]
+        cloud = self.project / NAMES[1]
+        self.git(cloud, "remote", "set-url", "origin", str(self.project / "missing-remote.git"))
+        self.assertEqual(self.git(cloud, "rev-parse", "origin/main"), self.git(cloud, "rev-parse", "main"))
+
+        output = self.cli("chg", "start", change_id, success=False)
+
+        self.assertIn(str(cloud), output)
+        self.assertIn("git fetch", output)
+        self.assertIn("origin/main", output)
+        self.assertFalse(self.task(change_id).parent.exists())
+        self.assertFalse((self.root / ".wt" / "worktrees" / f"{change_id}.json").exists())
+        for name in NAMES[:2]:
+            self.assertEqual(self.git(self.project / name, "branch", "--list", f"chg/{change_id}"), "")
+
     def test_pr_single_repo_preview_rejects_wrong_branch_or_mapping(self):
         change_id = IDS[0]
         record = self.record(change_id)
@@ -172,7 +221,10 @@ class ManagedWTTests(unittest.TestCase):
             return self.cli("chg", "pr", change_id, "--repo", "workspace", "--plan", success=success)
         self.assertIn("--repo", self.cli("chg", "pr", change_id, "--plan", usage_error=True))
         self.assertIn("not ready", preview(False))
-        self.git(self.root, "remote", "add", "origin", "git@github.com:pilot/wt-media-workspace.git")
+        url = "git@github.com:pilot/wt-media-workspace.git"
+        remote = self.project / f"{NAMES[0]}.git"
+        self.git(self.root, "config", f"url.{remote}.insteadOf", url)
+        self.git(self.root, "remote", "set-url", "origin", url)
         self.cli("chg", "start", change_id)
         workspace = self.task(change_id)
         (workspace / "pilot.txt").write_text("pilot")
@@ -238,11 +290,9 @@ else:
         for name in NAMES[:2]:
             repo = self.project / name
             remote = self.project / f"{name}.git"
-            self.git(repo, "init", "--bare", str(remote))
             url = f"https://github.com/pilot/{name}.git"
             self.git(repo, "config", f"url.{remote}.insteadOf", url)
-            self.git(repo, "remote", "add", "origin", url)
-            self.git(repo, "push", "origin", "main")
+            self.git(repo, "remote", "set-url", "origin", url)
             remotes[name] = remote
         self.cli("chg", "start", change_id, "--plan")
         self.cli("chg", "start", change_id)
@@ -327,6 +377,18 @@ else:
         git = shutil.which("git")
         cloud = self.project / NAMES[1]
         base = self.git(cloud, "rev-parse", "HEAD")
+        dependency_id = "CHG-20261201-001"
+        archive = self.root / "delivery" / "completed" / dependency_id / "change.md"
+        archive.parent.mkdir(parents=True)
+        archive.write_text(
+            f"---\nid: {dependency_id}\nparent: none\nstatus: DONE\n"
+            f'depends_on: []\naffected_repos: ["wt-media-cloud"]\nrisk: L\n'
+            f'merge_commits: {{"wt-media-cloud": "{base}"}}\n'
+            f"---\n# {dependency_id}: test dependency\n\n## Change\n\nFixture.\n\n## Done When\n\nPass.\n"
+        )
+        record = self.record(change_id)
+        record.write_text(record.read_text().replace("depends_on: []", f'depends_on: ["{dependency_id}"]'))
+        self.commit(self.root)
         shim = self.shim("git", f"""
 import os, sys
 args = sys.argv[1:]
@@ -340,10 +402,15 @@ os.execv({git!r}, [{git!r}, *args])
         self.assertFalse(self.task(change_id, NAMES[1]).exists())
         (cloud / "remote-update").touch()
         self.commit(cloud)
+        self.git(cloud, "remote", "set-url", "origin", str(self.project / "missing-remote.git"))
         self.cli("chg", "start", change_id)
         self.assertEqual(self.git(self.task(change_id, NAMES[1]), "rev-parse", "HEAD"), base)
         self.assertIn("existing worktrees verified", self.cli("chg", "start", change_id))
         self.assertEqual(self.git(self.root, "branch", "--show-current"), "main")
+        self.shim("codex", CODEX)
+        self.cli("session", "start", change_id, "--prompt", "start")
+        self.assertIn("Codex exited 0",
+                      self.cli("session", "resume", change_id, "--checked", "--prompt", "continue"))
 
     def test_cloud_only_scope_and_partial_cleanup(self):
         change_id = IDS[0]

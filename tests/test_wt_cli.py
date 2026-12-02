@@ -19,7 +19,7 @@ class WTCLITests(unittest.TestCase):
     def setUp(self) -> None:
         temporary = tempfile.TemporaryDirectory()
         self.addCleanup(temporary.cleanup)
-        outer = Path(temporary.name)
+        outer = Path(temporary.name).resolve()
         self.root = outer / "wt-media-workspace"
         self.cloud = outer / "wt-media-cloud"
         self.agent = outer / "wt-media-agent"
@@ -29,6 +29,10 @@ class WTCLITests(unittest.TestCase):
             self.git(path, "init", "-b", "main")
             self.git(path, "config", "user.name", "WT Test")
             self.git(path, "config", "user.email", "wt@example.test")
+            if path in {self.root, self.cloud}:
+                remote = outer / f"{path.name}.git"
+                self.git(path, "init", "--bare", str(remote))
+                self.git(path, "remote", "add", "origin", str(remote))
         mapping = self.root / "config" / "repository-map.yaml"
         mapping.parent.mkdir()
         mapping.write_text(
@@ -41,6 +45,7 @@ class WTCLITests(unittest.TestCase):
         )
         (self.cloud / "README.md").write_text("cloud\n", encoding="utf-8")
         self.commit(self.cloud)
+        self.git(self.cloud, "push", "origin", "main")
 
     @staticmethod
     def git(repo: Path, *args: str) -> str:
@@ -101,7 +106,7 @@ class WTCLITests(unittest.TestCase):
     def test_start_creates_branch_after_preflight(self) -> None:
         change = read_change(self.change())
         sha = self.commit(self.root)
-        self.git(self.root, "update-ref", "refs/remotes/origin/main", sha)
+        self.git(self.root, "push", "origin", "main")
         with patch("scripts.chg.start.prepare_workspace") as prepare:
             with contextlib.redirect_stdout(io.StringIO()):
                 cmd_start(change, root=self.root)
@@ -112,8 +117,8 @@ class WTCLITests(unittest.TestCase):
 
     def test_start_plan_reports_recommended_scenarios(self) -> None:
         change = read_change(self.change())
-        sha = self.commit(self.root)
-        self.git(self.root, "update-ref", "refs/remotes/origin/main", sha)
+        self.commit(self.root)
+        self.git(self.root, "push", "origin", "main")
         output = io.StringIO()
         with contextlib.redirect_stdout(output):
             cmd_start(change, plan=True, root=self.root)
@@ -140,21 +145,38 @@ class WTCLITests(unittest.TestCase):
         self.assertIn("--existing-checkout", output.getvalue())
 
     def test_start_rejects_uncommitted_record_before_switch(self) -> None:
-        sha = self.commit(self.root)
-        self.git(self.root, "update-ref", "refs/remotes/origin/main", sha)
+        self.commit(self.root)
+        self.git(self.root, "push", "origin", "main")
         change = read_change(self.change())
         with self.assertRaisesRegex(WTError, "absent on .*origin/main"):
             cmd_start(change, root=self.root)
         self.assertEqual(self.git(self.root, "branch", "--show-current"), "main")
 
-    def test_dependency_requires_machine_checked_main_commit(self) -> None:
+    def test_dependency_commit_only_on_local_main_blocks(self) -> None:
+        self.git(self.cloud, "commit", "--allow-empty", "-qm", "dependency")
+        sha = self.git(self.cloud, "rev-parse", "main")
+        dep_id = self.archived_dependency(f'merge_commits: {{"wt-media-cloud": "{sha}"}}\n')
+        change = read_change(self.change(depends=f'["{dep_id}"]'))
+        with self.assertRaisesRegex(WTError, f"{dep_id}: .*{sha}.*wt-media-cloud origin/main"):
+            verify_merged_dependencies(change, self.root)
+
+    def test_dependency_commit_on_remote_main_passes_with_stale_local_refs(self) -> None:
+        previous = self.git(self.cloud, "rev-parse", "main")
+        self.git(self.cloud, "switch", "-c", "dependency")
+        self.git(self.cloud, "commit", "--allow-empty", "-qm", "dependency")
         sha = self.git(self.cloud, "rev-parse", "HEAD")
+        remote = self.git(self.cloud, "remote", "get-url", "origin")
+        self.git(self.cloud, "push", remote, "HEAD:refs/heads/main")
+        self.git(self.cloud, "switch", "main")
+        self.assertEqual(self.git(self.cloud, "rev-parse", "origin/main"), previous)
         dep_id = self.archived_dependency(f'merge_commits: {{"wt-media-cloud": "{sha}"}}\n')
         change = read_change(self.change(depends=f'["{dep_id}"]'))
         verify_merged_dependencies(change, self.root)
+        self.assertEqual(self.git(self.cloud, "rev-parse", "main"), previous)
 
     def test_dependent_chg_supplements_archived_repository_commits(self) -> None:
         self.commit(self.root)
+        self.git(self.root, "push", "origin", "main")
         workspace_sha = self.git(self.root, "rev-parse", "HEAD")
         cloud_sha = self.git(self.cloud, "rev-parse", "HEAD")
         dep_id = self.archived_dependency(
@@ -252,8 +274,8 @@ class WTCLITests(unittest.TestCase):
         from scripts.lib.worktrees import repositories
 
         change = read_change(self.change())
-        sha = self.commit(self.root)
-        self.git(self.root, "update-ref", "refs/remotes/origin/main", sha)
+        self.commit(self.root)
+        self.git(self.root, "push", "origin", "main")
         with patch("scripts.chg.start.prepare_workspace"), contextlib.redirect_stdout(io.StringIO()):
             cmd_start(change, root=self.root)
         task = repositories(self.root, change.change_id)["wt-media-workspace"]

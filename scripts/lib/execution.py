@@ -293,7 +293,7 @@ def dispatch_session(root: Path, args) -> None:
             return
         paths = managed_paths(root, change_id)
         change = active_change(change_id, root)
-        verify_merged_dependencies(change, main_workspace(root))
+        verify_merged_dependencies(change, main_workspace(root), refresh=False)
         current = session_for(root, change_id, paths)
         previous = latest_attempt(root, change_id)
         uncertain = previous and previous.get("execution_id") and previous["queued"] is not False
