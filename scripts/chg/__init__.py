@@ -12,7 +12,7 @@ if str(ROOT) not in sys.path:
 
 from scripts.lib.change_metadata import CHANGE_ID_RE, ChangeMetadata, read_change
 from scripts.lib.worktrees import (
-    WORKSPACE, WTError, authorized_names, git, git_result, main_repositories, main_workspace,
+    UPSTREAM, WORKSPACE, WTError, authorized_names, fetch_main, git, git_result, main_repositories, main_workspace,
     managed_paths, manifest, manifest_paths, present, repositories, require_task_scope, tree_head,
     worktree_list,
 )
@@ -121,8 +121,10 @@ def references(change: ChangeMetadata, root: Path = ROOT) -> list[str]:
     return list(dict.fromkeys(result))
 
 
-def verify_merged_dependencies(change: ChangeMetadata, root: Path = ROOT) -> None:
+def verify_merged_dependencies(change: ChangeMetadata, root: Path = ROOT, *,
+                               refresh: bool = True, pass_fds: tuple[int, ...] = ()) -> dict[str, str]:
     paths = main_repositories(root)
+    bases = {}
     for dep_id in change.depends_on:
         if change_path(dep_id, root).exists():
             raise WTError(f"{dep_id} is still active; merge it before starting {change.change_id}")
@@ -155,11 +157,16 @@ def verify_merged_dependencies(change: ChangeMetadata, root: Path = ROOT) -> Non
             repo = paths.get(repo_name)
             if repo is None or not repo.is_dir() or repo_state(repo)[0] == "missing":
                 raise WTError(f"{dep_id}: repository {repo_name} unavailable")
+            if repo_name not in bases:
+                if refresh:
+                    fetch_main(repo, pass_fds=pass_fds)
+                bases[repo_name] = git(repo, "rev-parse", "--verify", f"{UPSTREAM}^{{commit}}")
             if git_result(repo, "cat-file", "-e", f"{sha}^{{commit}}").returncode:
                 raise WTError(f"{dep_id}: commit {sha} absent in {repo_name}")
-            ancestor = git_result(repo, "merge-base", "--is-ancestor", sha, "refs/heads/main")
+            ancestor = git_result(repo, "merge-base", "--is-ancestor", sha, bases[repo_name])
             if ancestor.returncode:
-                raise WTError(f"{dep_id}: commit {sha} is not merged into {repo_name} local main")
+                raise WTError(f"{dep_id}: commit {sha} is not merged into {repo_name} origin/main")
+    return bases
 
 
 def _main_counts(repo: Path) -> tuple[int, int] | None:

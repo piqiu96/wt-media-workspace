@@ -52,6 +52,11 @@ def git(repo: Path, *args: str, required: bool = True, pass_fds: tuple[int, ...]
     return result.stdout.strip() if result.returncode == 0 else ""
 
 
+def fetch_main(repo: Path, pass_fds: tuple[int, ...] = ()) -> None:
+    git(repo, "fetch", "--no-tags", "--no-recurse-submodules", "--no-write-fetch-head", "--refmap=",
+        "origin", f"+refs/heads/main:{UPSTREAM}", pass_fds=pass_fds)
+
+
 def present(path: Path) -> bool:
     return path.exists() or path.is_symlink()
 
@@ -315,7 +320,8 @@ def require_repo(paths: dict[str, Path], name: str) -> Path:
     return checkout(paths[name])
 
 
-def _intent(root: Path, change: ChangeMetadata) -> dict:
+def _intent(root: Path, change: ChangeMetadata, dependency_bases: dict[str, str], *,
+            pass_fds: tuple[int, ...]) -> dict:
     mains = main_repositories(root)
     group = task_dir(root, change.change_id)
     if present(group):
@@ -323,7 +329,10 @@ def _intent(root: Path, change: ChangeMetadata) -> dict:
     rows = {}
     for name in sorted(authorized_names(change), key=lambda name: (name != WORKSPACE, name)):
         source = require_repo(mains, name)
-        base = git(source, "rev-parse", "--verify", f"{UPSTREAM}^{{commit}}", required=False)
+        base = dependency_bases.get(name)
+        if base is None:
+            fetch_main(source, pass_fds=pass_fds)
+            base = git(source, "rev-parse", "--verify", f"{UPSTREAM}^{{commit}}", required=False)
         if not base:
             raise WTError(f"{name}: confirmed origin/main unavailable; refresh it before start")
         rows[name] = {"source": str(source), "common_dir": str(common_dir(source)),
@@ -389,7 +398,8 @@ def _pending(root: Path, change_id: str, data: dict, *, fresh: bool = False) -> 
     return pending
 
 
-def provision(root: Path, change: ChangeMetadata, plan: bool, pass_fds: tuple[int, ...] = ()) -> Path:
+def provision(root: Path, change: ChangeMetadata, plan: bool, pass_fds: tuple[int, ...] = (), *,
+              dependency_bases: dict[str, str] | None = None) -> Path:
     change_id = change.change_id
     receipt = manifest_path(root, change_id)
     data = manifest(root, change_id)
@@ -400,7 +410,7 @@ def provision(root: Path, change: ChangeMetadata, plan: bool, pass_fds: tuple[in
     if data and data["phase"] != "preparing":
         raise WTError(f"{change_id}: cleanup has started")
     fresh = data is None
-    data = data or _intent(root, change)
+    data = data or _intent(root, change, dependency_bases or {}, pass_fds=pass_fds)
     if set(data["repositories"]) != authorized_names(change):
         raise WTError(f"{change_id}: affected_repos changed since worktree intent; review before retry")
     todo = _pending(root, change_id, data, fresh=fresh)
