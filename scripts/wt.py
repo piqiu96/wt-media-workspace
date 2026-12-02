@@ -202,22 +202,27 @@ def main(argv: list[str] | None = None) -> int:
             part.add_argument("--plan", action="store_true")
         if name == "verify":
             part.add_argument("--existing-checkout", action="store_true")
+    remove = chg_commands.add_parser("remove", help="Remove the managed worktrees of an archived CHG")
+    remove.add_argument("change_id")
+    remove.add_argument("--plan", action="store_true", help="check eligibility without removing worktrees")
     for name in ("dev", "test"):
         part = commands.add_parser(name)
         part.add_argument("scenario", choices=("fast", "repo", "integration", "e2e", "real") + (("example",) if name == "dev" else ()))
         part.add_argument("--repo", choices=("wt-media-workspace", "wt-media-cloud", "wt-media-agent", "wt-media-desktop"))
         part.add_argument("--plan", action="store_true")
         part.add_argument("--change")
-    worktree = commands.add_parser("worktree").add_subparsers(dest="tree_command", required=True)
-    remove = worktree.add_parser("cleanup")
-    remove.add_argument("change_id")
-    remove.add_argument("--plan", action="store_true")
     from scripts.lib.execution import add_commands, dispatch_session
     add_commands(commands)
     args = parser.parse_args(argv)
     try:
         if args.command == "status":
             cmd_status(ROOT, args.change)
+        elif args.command == "chg" and args.chg_command == "remove":
+            if args.plan:
+                cleanup(ROOT, args.change_id, True)
+            else:
+                with writer(ROOT, args.change_id) as fd:
+                    cleanup(ROOT, args.change_id, False, pass_fds=(fd,))
         elif args.command == "chg":
             change = active_change(args.change_id)
             if args.chg_command == "start":
@@ -227,12 +232,6 @@ def main(argv: list[str] | None = None) -> int:
             else:
                 with scenario_writer(ROOT, change.change_id, args.plan) as fd:
                     run_scenario(fd, cmd_verify, change, args.plan, ROOT, args.existing_checkout)
-        elif args.command == "worktree":
-            if args.plan:
-                cleanup(ROOT, args.change_id, True)
-            else:
-                with writer(ROOT, args.change_id) as fd:
-                    cleanup(ROOT, args.change_id, False, pass_fds=(fd,))
         elif args.command == "session":
             dispatch_session(ROOT, args)
         else:

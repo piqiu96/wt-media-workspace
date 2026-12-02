@@ -96,16 +96,20 @@ Run from the primary Workspace or the CHG's Workspace worktree with Python 3. Ma
 ```text
 python3 scripts/wt.py status [--change CHG-YYYYMMDD-NNN]
 python3 scripts/wt.py chg start CHG-YYYYMMDD-NNN [--plan]
+python3 scripts/wt.py chg remove CHG-YYYYMMDD-NNN [--plan]
 python3 scripts/wt.py chg resume CHG-YYYYMMDD-NNN
 python3 scripts/wt.py chg verify CHG-YYYYMMDD-NNN [--plan] [--existing-checkout]
 python3 scripts/wt.py dev fast|repo|integration|e2e|real|example [--repo wt-media-cloud] [--change CHG-ID] [--plan]
 python3 scripts/wt.py test fast|repo|integration|e2e|real [--repo wt-media-cloud] [--change CHG-ID] [--plan]
-python3 scripts/wt.py worktree cleanup CHG-YYYYMMDD-NNN [--plan]
 ```
 
 `chg start` provisions `.worktrees/<CHG-ID>/<repository>` next to the main Workspace repository. The Workspace worktree is the execution root. `affected_repos` authorizes the partner worktrees. Register the approved record on Workspace `origin/main` and confirm the local `origin/main` tracking refs before starting. The command pins those exact commits, checks archived dependency commits against each repository's local `main`, and leaves the main checkouts on their existing branches. If an old archive lacks commit evidence, record the reviewed SHAs in `dependency_merge_commits`.
 
-Start again after correcting a creation failure. WT reconciles existing worktrees against the pinned paths, Git registrations, branch and HEAD before creating the remaining trees. WT can repair an owned Git initialization that left a missing directory or missing tracked files. It preserves ambiguous paths, branches and other local changes for review. `worktree cleanup --plan` checks the entire group for active writers, an archived `DONE` record on `origin/main`, merged HEADs, and dirty, ignored or unknown files. Review local artifacts before cleanup, including the generated `.ai/CURRENT_CONTEXT.md`. Cleanup removes eligible worktrees and retains branch refs and machine receipts.
+After `chg start` prepares the workspace and execution context, use `session start <CHG> --prompt "..."` to run the first Codex turn.
+
+Start again after correcting a creation failure. WT reconciles existing worktrees against the pinned paths, Git registrations, branch and HEAD before creating the remaining trees. WT can repair an owned Git initialization that left a missing directory or missing tracked files. It preserves ambiguous paths, branches and other local changes for review.
+
+From the primary Workspace, run `chg remove <CHG> --plan` to check the entire group for active writers, an archived `DONE` record on `origin/main`, merged HEADs, and dirty, ignored or unknown files. Review local artifacts before cleanup, including the generated `.ai/CURRENT_CONTEXT.md`. Run `chg remove <CHG>` to remove eligible worktrees and retain branch refs and machine receipts.
 
 `chg resume` regenerates the navigation snapshot and prints the checkpoint, references and Git state. A linked checkout generates its own snapshot. The primary checkout also retains its existing execution Skill generation. For an established CHG without a manifest, `chg verify --existing-checkout` explicitly selects the current workflow. Linked checkouts without a manifest can navigate their local Workspace and have no implicit partner paths. `chg verify` uses the CHG's risk, affected repositories and optional `verify_scenarios`. From the main Workspace, `status` displays the primary checkouts and all registered CHGs. Within a managed worktree, `dev`, `test` and `status` use that CHG's mapping automatically.
 
