@@ -198,7 +198,7 @@ CHG 状态为 `DISCUSSION / PLANNED / IMPLEMENTING / VERIFYING / DONE / SUPERSED
 
 不创建独立 `context.md`。任务上下文由当前 CHG、相关事实源和 `.ai/CURRENT_CONTEXT.md` 共同提供。
 
-从 Workspace 运行 `python3 scripts/wt.py chg start <CHG>` 做依赖、Git 与分支预检并生成当前上下文；接手时运行 `python3 scripts/wt.py chg resume <CHG>` 读取局部交接。`wt status`、`wt chg verify`、`wt dev/test <scenario>` 的完整用法见根 `README.md`。`start` 检测到其他 Active CHG 涉及同一仓库会提示协调；同一 CHG 只交给一个执行器。
+从主 Workspace 运行 `python3 scripts/wt.py chg start <CHG>` 校验依赖、固定各仓 `origin/main` 基线并准备隔离工作树。接手时用 `chg resume <CHG>` 刷新导航快照，用 `session resume <CHG>` 恢复原生 Codex 回合。目录、回执、状态及场景命令见根 `README.md`。`start` 检测到其他 Active CHG 涉及同一仓库会提示协调共享 Ownership。
 
 ### 跨仓执行
 

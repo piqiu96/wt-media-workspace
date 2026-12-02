@@ -22,7 +22,9 @@ class WTCLITests(unittest.TestCase):
         outer = Path(temporary.name)
         self.root = outer / "wt-media-workspace"
         self.cloud = outer / "wt-media-cloud"
-        for path in (self.root, self.cloud):
+        self.agent = outer / "wt-media-agent"
+        self.desktop = outer / "wt-media-desktop"
+        for path in (self.root, self.cloud, self.agent, self.desktop):
             path.mkdir()
             self.git(path, "init", "-b", "main")
             self.git(path, "config", "user.name", "WT Test")
@@ -32,7 +34,9 @@ class WTCLITests(unittest.TestCase):
         mapping.write_text(
             "schema_version: 1\nrepositories:\n"
             "  workspace:\n    path: ../wt-media-workspace\n"
-            "  cloud:\n    path: ../wt-media-cloud\n",
+            "  cloud:\n    path: ../wt-media-cloud\n"
+            "  agent:\n    path: ../wt-media-agent\n"
+            "  desktop:\n    path: ../wt-media-desktop\n",
             encoding="utf-8",
         )
         (self.cloud / "README.md").write_text("cloud\n", encoding="utf-8")
@@ -96,22 +100,28 @@ class WTCLITests(unittest.TestCase):
 
     def test_start_creates_branch_after_preflight(self) -> None:
         change = read_change(self.change())
-        self.commit(self.root)
+        sha = self.commit(self.root)
+        self.git(self.root, "update-ref", "refs/remotes/origin/main", sha)
         with patch("scripts.chg.start.prepare_workspace") as prepare:
             with contextlib.redirect_stdout(io.StringIO()):
                 cmd_start(change, root=self.root)
-        self.assertEqual(self.git(self.root, "branch", "--show-current"), "chg/CHG-20261022-099")
-        prepare.assert_called_once_with(workspace_repo=self.root, change_id=change.change_id)
+        task = self.root.resolve().parent / ".worktrees" / change.change_id / self.root.name
+        self.assertEqual(self.git(self.root, "branch", "--show-current"), "main")
+        self.assertEqual(self.git(task, "rev-parse", "HEAD"), sha)
+        prepare.assert_called_once_with(workspace_repo=task, change_id=change.change_id)
 
     def test_start_plan_reports_recommended_scenarios(self) -> None:
         change = read_change(self.change())
-        self.commit(self.root)
+        sha = self.commit(self.root)
+        self.git(self.root, "update-ref", "refs/remotes/origin/main", sha)
         output = io.StringIO()
         with contextlib.redirect_stdout(output):
             cmd_start(change, plan=True, root=self.root)
         text = output.getvalue()
         self.assertIn("Recommended verification: wt chg verify", text)
         self.assertIn("scenarios: repo", text)
+        self.assertFalse((self.root / ".wt").exists())
+        self.assertFalse((self.root.parent / ".worktrees").exists())
 
     def test_legacy_start_skips_main_and_branch_switch(self) -> None:
         change = read_change(self.change(legacy=True))
@@ -123,11 +133,17 @@ class WTCLITests(unittest.TestCase):
         self.assertEqual(self.git(self.root, "branch", "--show-current"), "main")
         prepare.assert_called_once()
         self.assertIn("no branch switch", output.getvalue())
+        with self.assertRaisesRegex(WTError, "no managed mapping"):
+            cmd_verify(change, plan=True, root=self.root)
+        with contextlib.redirect_stdout(output):
+            cmd_verify(change, plan=True, root=self.root, existing_checkout=True)
+        self.assertIn("--existing-checkout", output.getvalue())
 
     def test_start_rejects_uncommitted_record_before_switch(self) -> None:
-        self.commit(self.root)
+        sha = self.commit(self.root)
+        self.git(self.root, "update-ref", "refs/remotes/origin/main", sha)
         change = read_change(self.change())
-        with self.assertRaisesRegex(WTError, "uncommitted changes"):
+        with self.assertRaisesRegex(WTError, "absent on .*origin/main"):
             cmd_start(change, root=self.root)
         self.assertEqual(self.git(self.root, "branch", "--show-current"), "main")
 
@@ -175,7 +191,7 @@ class WTCLITests(unittest.TestCase):
         change = read_change(self.change(extra='verify_scenarios: ["real"]\n'))
         output = io.StringIO()
         with contextlib.redirect_stdout(output):
-            cmd_verify(change, plan=True, root=self.root)
+            cmd_verify(change, plan=True, root=self.root, existing_checkout=True)
         self.assertIn("unittest discover", output.getvalue())
         self.assertIn("verify_delivery_governance.py", output.getvalue())
         self.assertIn("real: use environment-bring-up", output.getvalue())
@@ -184,7 +200,7 @@ class WTCLITests(unittest.TestCase):
         change = read_change(self.change(risk="L"))
         output = io.StringIO()
         with contextlib.redirect_stdout(output):
-            cmd_verify(change, plan=True, root=self.root)
+            cmd_verify(change, plan=True, root=self.root, existing_checkout=True)
         text = output.getvalue()
         self.assertIn("unittest discover", text)
         self.assertNotIn("verify_m1_integration.py", text)
@@ -194,7 +210,7 @@ class WTCLITests(unittest.TestCase):
         change = read_change(self.change(affected='["wt-media-cloud"]', risk="H"))
         output = io.StringIO()
         with contextlib.redirect_stdout(output):
-            cmd_verify(change, plan=True, root=self.root)
+            cmd_verify(change, plan=True, root=self.root, existing_checkout=True)
         text = output.getvalue()
         self.assertIn("bin/control.sh verify", text)
         self.assertIn("scripts/verify/verify_m0_config.py", text)
@@ -204,7 +220,7 @@ class WTCLITests(unittest.TestCase):
         change = read_change(self.change(risk="H"))
         output = io.StringIO()
         with contextlib.redirect_stdout(output):
-            cmd_verify(change, plan=True, root=self.root)
+            cmd_verify(change, plan=True, root=self.root, existing_checkout=True)
         text = output.getvalue()
         self.assertEqual(text.count("scripts/verify/verify_m0_config.py"), 1)
 
@@ -225,6 +241,26 @@ class WTCLITests(unittest.TestCase):
             cmd_test("e2e", None, True, self.root)
         self.assertIn("bin/control.sh verify", output.getvalue())
         self.assertIn("bin/control.sh verify", output.getvalue())
+
+    def test_absent_repository_rejected_with_or_without_plan(self) -> None:
+        self.cloud.rename(self.cloud.with_name("relocated-cloud"))
+        for plan in (True, False):
+            with self.subTest(plan=plan), self.assertRaisesRegex(WTError, "unavailable"):
+                cmd_test("fast", "wt-media-cloud", plan, self.root)
+
+    def test_scoped_plan_never_falls_back_to_a_present_main_checkout(self) -> None:
+        from scripts.lib.worktrees import repositories
+
+        change = read_change(self.change())
+        sha = self.commit(self.root)
+        self.git(self.root, "update-ref", "refs/remotes/origin/main", sha)
+        with patch("scripts.chg.start.prepare_workspace"), contextlib.redirect_stdout(io.StringIO()):
+            cmd_start(change, root=self.root)
+        task = repositories(self.root, change.change_id)["wt-media-workspace"]
+        for repo in (self.root, task):
+            for plan in (True, False):
+                with self.assertRaisesRegex(WTError, "unavailable"):
+                    cmd_test("fast", "wt-media-cloud", plan, repo, change.change_id)
 
     def test_resume_reads_checkpoint_and_optional_state(self) -> None:
         change = read_change(self.change())

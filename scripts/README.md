@@ -7,15 +7,17 @@
 | 路径 | 类型 | 用途 | 调用方式 |
 | --- | --- | --- | --- |
 | `bin/control.sh` | 入口 | 本地开发环境启停、状态与 readiness 验收的稳定入口 | `bin/control.sh <start\|stop\|restart\|status\|verify\|help>` |
-| `scripts/wt.py` | 入口 | 唯一 CLI：`status`、`chg`、`dev`、`test` 的薄分派；`dev example` 按仓库映射启动 Cloud 原型并挂载本地文档 | `python3 scripts/wt.py ...` |
+| `scripts/wt.py` | 入口 | CHG 导航、工作树、Codex 会话与开发场景 CLI | `python3 scripts/wt.py ...` |
 | `scripts/chg/__init__.py` | 库 | CHG 共享必要条件：仓库映射、Git、依赖提交、References、handoff | 不直接执行；由 `wt chg` 调用 |
-| `scripts/chg/start.py` | CHG 动词 | `wt chg start`：依赖、main、脏树与分支预检 | 由 `scripts/wt.py` 调用 |
+| `scripts/chg/start.py` | CHG 动词 | `wt chg start`：依赖与共享范围预检，准备隔离工作树 | 由 `scripts/wt.py` 调用 |
 | `scripts/chg/resume.py` | CHG 动词 | `wt chg resume`：重生成上下文、报告 main 漂移与 checkpoint | 由 `scripts/wt.py` 调用 |
 | `scripts/chg/verify.py` | CHG 动词 | `wt chg verify` 的风险→场景策略 | 由 `scripts/wt.py` 调用 |
 | `scripts/docs/check.py` | 校验入口 | 文档分类、索引、标记与相对链接检查 | `python3 scripts/docs/check.py` |
 | `scripts/dev/local_env.py` | 实现 | `bin/control.sh` 下游：本地环境启停、状态、验收与 DMG；包含合成 Worker／调度器及 Local Agent 下载循环，Desktop 打包调用其版本/身份正式入口，不启动发现调度器 | `python3 scripts/dev/local_env.py <verb>` |
 | `scripts/lib/change_metadata.py` | 库 | 新/旧格式 CHG 元数据解析 | 不直接执行 |
 | `scripts/lib/workspace_config.py` | 库 | 仓库映射与 Skill 分发配置读取 | 不直接执行 |
+| `scripts/lib/worktrees.py` | 库 | 定位主仓、校验任务映射、对账建树与整组清理预检 | 由 WT、快照和本地控制入口共用 |
+| `scripts/lib/execution.py` | 库 | Codex UUID 绑定、尝试回执、App 接管和并发执行槽 | 由 WT CLI 调用 |
 | `scripts/prepare_ai_workspace.py` | 维护入口 | 生成 `.ai/CURRENT_CONTEXT.md` 执行快照 | `python3 scripts/prepare_ai_workspace.py --change <CHG>` |
 | `scripts/sync_skills.py` | 维护入口 | 按 `config/skills-distribution.yaml` 检查或分发 Skills | `python3 scripts/sync_skills.py check\|sync` |
 | `scripts/build-desktop-frontend.sh` | 构建 | 构建 Desktop 前端并复制到 Desktop 仓库 | `bash scripts/build-desktop-frontend.sh` |

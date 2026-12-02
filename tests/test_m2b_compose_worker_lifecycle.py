@@ -6,7 +6,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
-from contextlib import ExitStack, redirect_stdout
+from contextlib import ExitStack, nullcontext, redirect_stdout
 from pathlib import Path
 from types import SimpleNamespace
 from unittest import mock
@@ -94,6 +94,7 @@ class ComposeWorkerLifecycleTests(unittest.TestCase):
         for command in ("up", "all"):
             with self.subTest(command=command), ExitStack() as stack:
                 stack.enter_context(mock.patch.object(harness, "parse_args", return_value=SimpleNamespace(command=command, force_restart=False)))
+                stack.enter_context(mock.patch.object(harness, "shared_environment", side_effect=lambda _: nullcontext()))
                 stack.enter_context(mock.patch.object(harness, "pid_alive", return_value=False))
                 for name in (
                     "run_migrations", "start_cloud", "start_worker", "start_agent",
@@ -138,6 +139,7 @@ class ComposeWorkerLifecycleTests(unittest.TestCase):
         for command in ("up", "all"):
             with self.subTest(command=command), ExitStack() as stack:
                 stack.enter_context(mock.patch.object(harness, "parse_args", return_value=SimpleNamespace(command=command, force_restart=False)))
+                stack.enter_context(mock.patch.object(harness, "shared_environment", side_effect=lambda _: nullcontext()))
                 stack.enter_context(mock.patch.object(harness, "pid_alive", return_value=False))
                 for name in ("run_migrations", "start_cloud", "start_worker", "start_compose_worker", "start_agent", "start_web_dev", "start_desktop_dev", "verify_bitbrowser", "build_dmg", "rebuild_cloud_dist", "verify_all", "verify_login", "launch_dmg"):
                     stack.enter_context(mock.patch.object(harness, name))

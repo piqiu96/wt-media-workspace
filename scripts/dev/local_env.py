@@ -18,16 +18,30 @@ import time
 import tomllib
 import urllib.error
 import urllib.request
+from contextlib import contextmanager
 from pathlib import Path
 
 
 SCRIPTS_DIR = Path(__file__).resolve().parents[1]
 WORKSPACE_DIR = Path(__file__).resolve().parents[2]
-ROOT_DIR = Path(__file__).resolve().parents[3]
-CLOUD_DIR = ROOT_DIR / "wt-media-cloud"
-# CHG worktrees can supply their Agent source without changing the sibling repo map.
-AGENT_DIR = Path(os.environ.get("WT_MEDIA_AGENT_SOURCE_DIR") or ROOT_DIR / "wt-media-agent")
-DESKTOP_DIR = ROOT_DIR / "wt-media-desktop"
+if str(WORKSPACE_DIR) not in sys.path:
+    sys.path.insert(0, str(WORKSPACE_DIR))
+
+from scripts.lib.worktrees import (
+    RUNTIME_REPOS, WTError, environment_owner, lock, main_workspace, read_receipt,
+    repositories, require_repo, state_root, write_receipt,
+)
+
+MAIN_WORKSPACE = main_workspace(WORKSPACE_DIR)
+ROOT_DIR = MAIN_WORKSPACE.parent
+REPOSITORIES = repositories(WORKSPACE_DIR)
+MANAGED_ENVIRONMENT = WORKSPACE_DIR != MAIN_WORKSPACE
+CLOUD_DIR = REPOSITORIES.get("wt-media-cloud", WORKSPACE_DIR.parent / "wt-media-cloud")
+AGENT_OVERRIDE = os.environ.get("WT_MEDIA_AGENT_SOURCE_DIR")
+AGENT_DIR = Path(AGENT_OVERRIDE) if AGENT_OVERRIDE else REPOSITORIES.get(
+    "wt-media-agent", WORKSPACE_DIR.parent / "wt-media-agent"
+)
+DESKTOP_DIR = REPOSITORIES.get("wt-media-desktop", WORKSPACE_DIR.parent / "wt-media-desktop")
 RUNTIME_DIR = Path(os.environ.get("WT_MEDIA_M2B_RUNTIME_DIR", ROOT_DIR / ".local" / "m2b"))
 LOG_DIR = RUNTIME_DIR / "logs"
 PID_DIR = RUNTIME_DIR / "pids"
@@ -893,6 +907,7 @@ def stop_started() -> None:
     # that would start the Agent again.
     close_desktop_app()
     signalled: list[tuple[str, int]] = []
+    workers = {"worker", "compose-worker", "compose-scheduler"}
     for name in ["cloud", "agent", "worker", "compose-worker", "compose-scheduler", "web-dev", "desktop-dev"]:
         pid_file = PID_DIR / f"{name}.pid"
         if pid_alive(pid_file):
@@ -900,6 +915,8 @@ def stop_started() -> None:
             os.kill(pid, signal.SIGTERM)
             signalled.append((name, pid))
             print(f"{name}: stopped pid {pid} from pid file")
+            if name in workers:
+                continue
         pid_file.unlink(missing_ok=True)
     stop_listener(CLOUD_PORT, "cloud")
     wait_port_free(CLOUD_PORT)
@@ -915,18 +932,15 @@ def stop_started() -> None:
     # between "asked to stop" and "did stop" -- and a surviving worker would go
     # on draining queues with nothing left to find it by.
     for name, pid in signalled:
-        if name not in ("worker", "compose-worker", "compose-scheduler"):
+        if name not in workers:
             continue
         deadline = time.time() + 10.0
         while time.time() < deadline and process_alive(pid):
             time.sleep(0.2)
         if process_alive(pid):
-            if name == "compose-scheduler":
-                # A scheduler has no port to sweep. Keep its identity and fail
-                # the restart rather than leaving an untracked timer behind.
-                (PID_DIR / f"{name}.pid").write_text(f"{pid}\n", encoding="utf-8")
-                raise RuntimeError(f"Compose scheduler: pid {pid} is still running; PID retained")
-            print(f"{name}: pid {pid} ignored SIGTERM and is still running", file=sys.stderr)
+            label = "Compose scheduler" if name == "compose-scheduler" else name
+            raise RuntimeError(f"{label}: pid {pid} is still running; PID retained")
+        (PID_DIR / f"{name}.pid").unlink(missing_ok=True)
     stop_orphan_compose_worker()
 
 
@@ -994,54 +1008,81 @@ def parse_args() -> argparse.Namespace:
     return parser.parse_args()
 
 
+@contextmanager
+def shared_environment(command: str):
+    if command == "status":
+        yield
+        return
+    if MANAGED_ENVIRONMENT:
+        for name in RUNTIME_REPOS:
+            require_repo(REPOSITORIES, name)
+        if AGENT_OVERRIDE and AGENT_DIR.resolve() != REPOSITORIES["wt-media-agent"]:
+            raise WTError("WT_MEDIA_AGENT_SOURCE_DIR is outside the managed worktree mapping")
+    owner_file = environment_owner(WORKSPACE_DIR)
+    with lock(state_root(WORKSPACE_DIR) / "locks" / "local-environment",
+              "shared local environment is in use by another control command"):
+        owner = read_receipt(owner_file)
+        binding = {"workspace": str(WORKSPACE_DIR), "runtime": str(RUNTIME_DIR.resolve())}
+        if owner and owner != binding:
+            raise WTError(f"shared local environment belongs to {owner['workspace']} ({owner['runtime']}); "
+                          "stop it from that Workspace first")
+        if MANAGED_ENVIRONMENT and not owner:
+            if command not in {"up", "all"}:
+                raise WTError("start the shared local environment from this Workspace first")
+            ports = (CLOUD_PORT, AGENT_PORT, WEB_DEV_PORT, DESKTOP_DEV_PORT)
+            if any(lsof_listener_pids(port) for port in ports) or any(
+                pid_alive(pid_file) for pid_file in PID_DIR.glob("*.pid")
+            ):
+                raise WTError("shared local services already running without WT ownership; release them first")
+        if command in {"up", "all"} and not owner:
+            write_receipt(owner_file, binding)
+        yield
+        if command == "stop":
+            if owner and any(lsof_listener_pids(port) for port in (CLOUD_PORT, AGENT_PORT, WEB_DEV_PORT, DESKTOP_DEV_PORT)):
+                raise WTError("shared local service is still listening; environment ownership retained")
+            owner_file.unlink(missing_ok=True)
+
+
+def run_workflow(args: argparse.Namespace) -> int:
+    if args.force_restart:
+        stop_started()
+    if args.command in {"up", "all"}:
+        run_migrations()
+        start_cloud()
+        start_worker()
+        start_compose_worker()
+        start_compose_scheduler()
+        start_agent()
+        start_web_dev()
+        start_desktop_dev()
+        verify_bitbrowser()
+        if args.command == "all":
+            build_dmg()
+            rebuild_cloud_dist()
+            verify_all()
+            verify_login()
+            launch_dmg()
+    elif args.command == "verify":
+        verify_all()
+        verify_login()
+    elif args.command == "status":
+        return cmd_status()
+    elif args.command == "build-dmg":
+        build_dmg()
+        rebuild_cloud_dist()
+    elif args.command == "launch-dmg":
+        launch_dmg()
+    elif args.command == "stop":
+        stop_started()
+    return 0
+
+
 def main() -> int:
     args = parse_args()
     try:
-        if args.force_restart:
-            stop_started()
-        if args.command == "up":
-            run_migrations()
-            start_cloud()
-            start_worker()
-            start_compose_worker()
-            start_compose_scheduler()
-            start_agent()
-            start_web_dev()
-            start_desktop_dev()
-            verify_bitbrowser()
-        elif args.command == "verify":
-            verify_all()
-            verify_login()
-        elif args.command == "status":
-            return cmd_status()
-        elif args.command == "build-dmg":
-            build_dmg()
-            rebuild_cloud_dist()
-        elif args.command == "launch-dmg":
-            launch_dmg()
-        elif args.command == "all":
-            run_migrations()
-            start_cloud()
-            start_worker()
-            start_compose_worker()
-            start_compose_scheduler()
-            start_agent()
-            start_web_dev()
-            start_desktop_dev()
-            verify_bitbrowser()
-            build_dmg()
-            rebuild_cloud_dist()
-            verify_all()
-            verify_login()
-            # Last, and not merely for tidiness: launching hands the Agent port to
-            # the app, after which the checks above cannot run -- they need an
-            # Agent they can query, and the app's refuses callers without the token
-            # Desktop generates per launch. Everything this script can verify, it
-            # verifies before the handover.
-            launch_dmg()
-        elif args.command == "stop":
-            stop_started()
-    except (subprocess.CalledProcessError, RuntimeError, urllib.error.URLError) as exc:
+        with shared_environment(args.command):
+            return run_workflow(args)
+    except (subprocess.CalledProcessError, RuntimeError, WTError, OSError) as exc:
         print(f"ERROR: {exc}", file=sys.stderr)
         return 1
     return 0
