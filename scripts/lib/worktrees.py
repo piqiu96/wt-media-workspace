@@ -321,7 +321,7 @@ def require_repo(paths: dict[str, Path], name: str) -> Path:
 
 
 def _intent(root: Path, change: ChangeMetadata, dependency_bases: dict[str, str], *,
-            plan: bool, pass_fds: tuple[int, ...]) -> dict:
+            pass_fds: tuple[int, ...]) -> dict:
     mains = main_repositories(root)
     group = task_dir(root, change.change_id)
     if present(group):
@@ -331,8 +331,7 @@ def _intent(root: Path, change: ChangeMetadata, dependency_bases: dict[str, str]
         source = require_repo(mains, name)
         base = dependency_bases.get(name)
         if base is None:
-            if not plan:
-                fetch_main(source, pass_fds=pass_fds)
+            fetch_main(source, pass_fds=pass_fds)
             base = git(source, "rev-parse", "--verify", f"{UPSTREAM}^{{commit}}", required=False)
         if not base:
             raise WTError(f"{name}: confirmed origin/main unavailable; refresh it before start")
@@ -411,7 +410,7 @@ def provision(root: Path, change: ChangeMetadata, plan: bool, pass_fds: tuple[in
     if data and data["phase"] != "preparing":
         raise WTError(f"{change_id}: cleanup has started")
     fresh = data is None
-    data = data or _intent(root, change, dependency_bases or {}, plan=plan, pass_fds=pass_fds)
+    data = data or _intent(root, change, dependency_bases or {}, pass_fds=pass_fds)
     if set(data["repositories"]) != authorized_names(change):
         raise WTError(f"{change_id}: affected_repos changed since worktree intent; review before retry")
     todo = _pending(root, change_id, data, fresh=fresh)

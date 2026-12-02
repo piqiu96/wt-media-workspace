@@ -166,27 +166,49 @@ class ManagedWTTests(unittest.TestCase):
         path.chmod(0o700)
         return path
 
+    def publish_main_update(self, name):
+        remote = self.project / f"{name}.git"
+        publisher = self.project / f"{name}-publisher"
+        self.git(self.project, "clone", "--branch", "main", str(remote), str(publisher))
+        (publisher / "remote-update").touch()
+        self.git(publisher, "add", "remote-update")
+        self.git(publisher, "-c", "user.name=WT Test", "-c", "user.email=wt@example.test",
+                 "commit", "-qm", "remote update")
+        self.git(publisher, "push", "origin", "main")
+        return self.git(publisher, "rev-parse", "HEAD")
+
+    def test_start_plan_refreshes_remote_bases_without_provisioning(self):
+        change_id = IDS[0]
+        local_bases = {}
+        remote_bases = {}
+        for name in NAMES[:2]:
+            repo = self.project / name
+            local_bases[name] = self.git(repo, "rev-parse", "refs/heads/main")
+            remote_bases[name] = self.publish_main_update(name)
+            self.assertEqual(self.git(repo, "rev-parse", "refs/remotes/origin/main"), local_bases[name])
+
+        output = self.cli("chg", "start", change_id, "--plan")
+
+        self.assertFalse((self.root / ".wt").exists())
+        self.assertFalse((self.project / ".worktrees").exists())
+        for name, base in remote_bases.items():
+            repo = self.project / name
+            self.assertIn(f"{name}: create {self.task(change_id, name)} from {base}", output)
+            self.assertEqual(self.git(repo, "rev-parse", "refs/remotes/origin/main"), base)
+            self.assertEqual(self.git(repo, "branch", "--show-current"), "main")
+            self.assertEqual(self.git(repo, "rev-parse", "refs/heads/main"), local_bases[name])
+            self.assertEqual(self.git(repo, "branch", "--list", f"chg/{change_id}"), "")
+
     def test_start_pins_fresh_remote_bases_without_moving_local_main(self):
         change_id = IDS[0]
         local_bases = {}
         remote_bases = {}
         for name in NAMES[:2]:
             repo = self.project / name
-            remote = self.project / f"{name}.git"
-            publisher = self.project / f"{name}-publisher"
             local_bases[name] = self.git(repo, "rev-parse", "refs/heads/main")
-            self.git(self.project, "clone", "--branch", "main", str(remote), str(publisher))
-            (publisher / "remote-update").touch()
-            self.git(publisher, "add", "remote-update")
-            self.git(publisher, "-c", "user.name=WT Test", "-c", "user.email=wt@example.test",
-                     "commit", "-qm", "remote update")
-            remote_bases[name] = self.git(publisher, "rev-parse", "HEAD")
-            self.git(publisher, "push", "origin", "main")
+            remote_bases[name] = self.publish_main_update(name)
             self.assertEqual(self.git(repo, "rev-parse", "refs/remotes/origin/main"), local_bases[name])
 
-        self.cli("chg", "start", change_id, "--plan")
-        for name, base in local_bases.items():
-            self.assertEqual(self.git(self.project / name, "rev-parse", "refs/remotes/origin/main"), base)
         self.cli("chg", "start", change_id)
 
         receipt = self.root / ".wt" / "worktrees" / f"{change_id}.json"
