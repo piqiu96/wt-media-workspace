@@ -48,7 +48,6 @@
 | --- | --- |
 | `docs/README.md` | 文档树入口：目录索引、标记和校验规则；分类与冲突细则指向 `docs/standards/文档与知识事实治理规范.md` |
 | `docs/` | 当前有效的正式事实与必要索引；不保存设计工作稿、旧版本和过程历史 |
-
 | `docs/product/` | 产品需求、用户场景、功能目标和产品验收 |
 | `docs/engineering/architecture/` | 系统架构、模块边界、分层和通信设计 |
 | `docs/engineering/specs/` | 长期有效的专题工程设计 |
