@@ -164,7 +164,7 @@ CHG 状态为 `DISCUSSION / PLANNED / IMPLEMENTING / VERIFYING / DONE / SUPERSED
 
 `delivery/active/<change-id>/`
 
-允许多个相互独立的 Active CHG；当前会话只选一个 CHG 执行，同一 CHG 同时只有一个执行器，CHG 内部默认串行。`depends_on` 的前置 CHG 未归档，或其各仓提交未确认进入本地 `main` 时不得启动；历史归档缺少可核对提交时由新 CHG 人工补齐证据。共享 Contract 或基础设施需要共同修改时先交付 Foundation CHG，不并行写同一基础设施。没有 Parallel Group、Wave 或 Conflict Matrix 人工字段。
+允许多个相互独立的 Active CHG。当前会话只选一个 CHG 执行，同一 CHG 同时只有一个执行器，CHG 内部默认串行。`depends_on` 的前置 CHG 必须已归档，且各仓合入提交必须是对应 `origin/main` 的祖先。历史归档缺少可核对提交时由新 CHG 人工补齐证据。共享 Contract 或基础设施需要共同修改时先交付 Foundation CHG，不并行写同一基础设施。没有 Parallel Group、Wave 或 Conflict Matrix 人工字段。
 
 新 CHG 使用 `id`、`parent`、`status`、`depends_on`、`affected_repos`、`risk` 最小元数据，以及 `Change` / `Done When` 两段正文；旧 CHG 保持可读。`parent` 指 Milestone 文档锚点，独立治理变更用 `none`。模板见 `templates/delivery/change.md`。
 

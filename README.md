@@ -105,7 +105,7 @@ python3 scripts/wt.py dev fast|repo|integration|e2e|real|example [--repo wt-medi
 python3 scripts/wt.py test fast|repo|integration|e2e|real [--repo wt-media-cloud] [--change CHG-ID] [--plan]
 ```
 
-`chg start` provisions `.worktrees/<CHG-ID>/<repository>` next to the main Workspace repository. The Workspace worktree is the execution root. `affected_repos` authorizes the partner worktrees. Register the approved record on Workspace `origin/main` and confirm the local `origin/main` tracking refs before starting. The command pins those exact commits, checks archived dependency commits against each repository's local `main`, and leaves the main checkouts on their existing branches. If an old archive lacks commit evidence, record the reviewed SHAs in `dependency_merge_commits`.
+`chg start` provisions `.worktrees/<CHG-ID>/<repository>` next to the main Workspace repository. The Workspace worktree is the execution root. `affected_repos` authorizes the partner worktrees. Register the approved record on Workspace `origin/main` before starting. For a new managed group, the command refreshes `origin/main` for the affected repositories, checks archived dependency commits against the corresponding `origin/main`, and pins each worktree's base in the manifest. This preflight also runs for `chg start --plan`. The main checkouts stay on their existing branches. If an old archive lacks commit evidence, record the reviewed SHAs in `dependency_merge_commits`.
 
 After `chg start` prepares the workspace and execution context, use `session start <CHG> --prompt "..."` to run the first Codex turn.
 
@@ -114,6 +114,8 @@ After `chg start` prepares the workspace and execution context, use `session sta
 After committing, preview one delivery repository with `chg pr <CHG> --repo cloud --plan`. Push the worktree's CHG branch to `origin`, then run `chg pr <CHG> --repo cloud` with an authenticated GitHub CLI. WT checks the clean worktree, live base and head, then creates a ready-for-review PR to `main` or returns the matching open PR's URL. An existing draft keeps its status. Push later commits to the same branch to update that PR. For each changed repository, review its latest head, CI and approvals on GitHub, merge through the PR, then synchronize local `main` with `git pull --ff-only origin main`.
 
 Start again after correcting a creation failure. WT reconciles existing worktrees against the pinned paths, Git registrations, branch and HEAD before creating the remaining trees. WT can repair an owned Git initialization that left a missing directory or missing tracked files. It preserves ambiguous paths, branches and other local changes for review.
+
+After all Done When checks pass and the delivery PRs merge, archive the `DONE` record and its evidence under `delivery/completed/<CHG-ID>/` and remove the corresponding active record and Ledger row. Record the reviewed `merge_commits` if another CHG depends on this one. Merge those Workspace changes through a PR and synchronize local `main` before previewing cleanup.
 
 From the primary Workspace, run `chg remove <CHG> --plan` to check the entire group for active writers, an archived `DONE` record on `origin/main`, merged HEADs, and dirty, ignored or unknown files. Review local artifacts before cleanup, including the generated `.ai/CURRENT_CONTEXT.md`. Run `chg remove <CHG>` to remove eligible worktrees and retain branch refs and machine receipts.
 
@@ -129,7 +131,7 @@ Use `chg remove <CHG> --repo cloud` to remove only the Cloud worktree under the 
 | `e2e` | Workspace `bin/control.sh start` | Workspace `bin/control.sh verify` |
 | `real` | Print real-environment preparation | Print the external-effect and manual-evidence checklist |
 
-`--plan` validates repository paths before printing commands and leaves Git, services and receipts untouched. Omit `--repo` for `integration`, `e2e` and `real`. Managed `integration` and `e2e` require all three runtime worktrees. The local control entry serializes access to shared services. A successful or interrupted start retains its environment claim until `bin/control.sh stop` succeeds from the owning Workspace with the same runtime directory. Record real acceptance in CHG evidence. Use `checkpoint.md` for handoff when needed.
+`dev --plan` and `test --plan` validate repository paths before printing commands and leave Git, services and receipts untouched. Omit `--repo` for `integration`, `e2e` and `real`. Managed `integration` and `e2e` require all three runtime worktrees. The local control entry serializes access to shared services. A successful or interrupted start retains its environment claim until `bin/control.sh stop` succeeds from the owning Workspace with the same runtime directory. Record real acceptance in CHG evidence. Use `checkpoint.md` for handoff when needed.
 
 `control.sh start` verifies the headless combination before handing the Agent port to the packaged Desktop. After handover, `control.sh verify` cannot authenticate to that Sidecar; verify its authenticated readiness through the Desktop work-environment panel and the real business action, and record both results in CHG evidence.
 
