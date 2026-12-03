@@ -11,7 +11,7 @@
 
 业务路由：`/example/operations/publishing/tasks`、`/example/operations/production/outputs`、`/example/operations/tools/images`、`/example/operations/tools/templates`。先启动Cloud原型服务，实际主机/端口以启动输出为准。
 
-已验收原型：Cloud `web/example/proto/publishing-design/` 的 `PublishingTaskPage.vue`、`QuickPublish.vue`、`TaskDetail.vue`、`ImageLibraryDetail.vue`、`CoverTemplateManager.vue`、`CoverTemplateWorkspace.vue`；编辑器业务规则见 [PRD 第六章 §6.7](../../docs/product/prd/详细文档/第六章_发布管理.md#67-封面模板运营工具)，页面交互以 Cloud [publishing-design 原型](https://github.com/piqiu96/wt-media-cloud/tree/main/web/example/proto/publishing-design) 为准。固定SHA由当前CHG记录，验收包含布局、交互、视觉及真实数据一致性；遵循[页面实施基线](README.md#页面实施与验收基线)和[前端公共规范](../../docs/standards/frontend/README.md)。原型演示不能代替真实AI、渲染或发布。
+已验收原型：Cloud `web/example/proto/publishing-design/` 的 `PublishingTaskPage.vue`、`QuickPublish.vue`、`TaskDetail.vue`、`ImageLibraryDetail.vue`、`CoverTemplateManager.vue`、`CoverTemplateWorkspace.vue`；编辑器业务规则见 [PRD 第六章 §6.7](../../docs/product/prd/详细文档/第六章_发布管理.md#67-封面模板运营工具)，页面交互以本节后文列出的 Cloud 原型源码入口为准。固定SHA由当前CHG记录，验收包含布局、交互、视觉及真实数据一致性；遵循[页面实施基线](README.md#页面实施与验收基线)和[前端公共规范](../../docs/standards/frontend/README.md)。原型演示不能代替真实AI、渲染或发布。
 
 公共前端规范：[AdminUI](../../docs/standards/frontend/AdminUI页面规范.md)、[交互](../../docs/standards/frontend/前端交互规范.md)、[视觉与组件](../../docs/standards/frontend/前端架构与视觉规范.md)。源码入口：[Cloud publishing-design](https://github.com/piqiu96/wt-media-cloud/tree/main/web/example/proto/publishing-design)。正式页面须完成实际页面与原型的一致性检查，差异先由产品负责人裁定，再修改固定基线并验收。
 
