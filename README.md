@@ -34,7 +34,7 @@ Runtime code is owned by `wt-media-cloud`, `wt-media-agent`, and `wt-media-deskt
 - `scripts/verify/verify_ai_workspace.py`: verify entry references, snapshot uniqueness, and repository configuration agreement.
 
 - `docs/README.md`: documentation tree index, classification, lifecycle, and validation rules.
-- [Cloud web/example/](https://github.com/piqiu96/wt-media-cloud/blob/main/web/example/README.md): Cloud-owned component examples and business prototypes; approved HTML is preserved and new Vue examples reuse production components. Current design drafts live in [docs/design/](docs/design/README.md).
+- [Cloud web/example/](https://github.com/piqiu96/wt-media-cloud/blob/main/web/example/README.md): Cloud-owned component examples and final business prototypes; design exploration stays in a local temporary workspace, business rules live in Workspace PRD, and final page experience is maintained in Cloud prototypes.
 - `docs/product`: current effective product baseline.
 - `docs/engineering`: current effective engineering baseline.
 - `docs/contracts`: human-readable Cloud, Agent, and Desktop contract governance.
