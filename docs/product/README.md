@@ -20,7 +20,7 @@ M3 范围内对旧规则的改动（自动转素材、`partial_success`）已回
 
 [第五章：素材生产](prd/详细文档/第五章_素材生产.md) 是内容生产与自动生产的正式产品事实源，已按用户确认的内容生产原型合并：多组成片设置、模板参数权限、三种创建来源、统一任务批次、人工再次制作、受权代选材与按素材聚合的成片管理。
 
-Cloud 合成、Agent 下载和共用页面的边界继续有效；数据／接口收敛见[内容生产工程设计](../engineering/specs/2026-09-24-m4-m5-cloud-content-production.md)，与旧规则的替代关系见 [ADR-0031](../decisions/0031-content-production-batches-and-manual-reproduction.md)。[原型入口](../design/content-production.md)仅作体验与导航，不维护第二份 PRD。产品定稿不代表新增运行能力已实施，交付状态以 Delivery 为准。
+Cloud 合成、Agent 下载和共用页面的边界继续有效；数据／接口收敛见[内容生产工程设计](../engineering/specs/2026-09-24-m4-m5-cloud-content-production.md)，与旧规则的替代关系见 [ADR-0031](../decisions/0031-content-production-batches-and-manual-reproduction.md)。[最终原型](https://github.com/piqiu96/wt-media-cloud/tree/main/web/example/proto/publishing-design/production)负责表达页面体验；本 PRD 只维护业务事实，不重复原型已表达清楚的布局和简单交互。产品定稿不代表新增运行能力已实施，交付状态以 Delivery 为准。
 
 ## 发布管理与运营工具
 
@@ -28,7 +28,7 @@ Cloud 合成、Agent 下载和共用页面的边界继续有效；数据／接�
 
 [第六章：发布管理](prd/详细文档/第六章_发布管理.md)是计划、批次、任务、发布内容、图片库与封面模板的正式产品事实源，按已确认设计和原型流程重新组织为用户任务闭环。图片库和封面模板的菜单归属仍为运营工具。
 
-[PRD 总纲](prd/社媒运营平台_产品需求说明书_V1.md)只保留模块摘要；[设计导航](../design/README.md)提供原型、专项交互和适配核验入口，不另立产品规则。产品规则定稿不代表正式生成、资源或平台发布服务已经实施或验收，具体以 Delivery 为准。
+[PRD 总纲](prd/社媒运营平台_产品需求说明书_V1.md)只保留模块摘要；最终页面体验以 Cloud 原型为准；本 PRD 只维护业务流程、规则、边界和状态动作，不另立 Design 文档。产品规则定稿不代表正式生成、资源或平台发布服务已经实施或验收，具体以 Delivery 为准。
 
 ## Public site
 
