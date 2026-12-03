@@ -40,7 +40,7 @@ Runtime code is owned by `wt-media-cloud`, `wt-media-agent`, and `wt-media-deskt
 - `docs/contracts`: human-readable Cloud, Agent, and Desktop contract governance.
 - `docs/decisions`: durable decision records and reasons.
 - `delivery/active`: current implementation process records.
-- `delivery/LEDGER.md`: active delivery index, not a historical archive.
+- `delivery/LEDGER.md`: active delivery index.
 - `skills`: single source for Codex and Claude skills.
 - `config`: skill distribution, contract map, and release matrix.
 - `scripts`: workspace preparation and validation scripts.
@@ -55,7 +55,7 @@ Runtime code is owned by `wt-media-cloud`, `wt-media-agent`, and `wt-media-deskt
 - Do not use a `docs/` tree outside this repository as the source of truth for new implementation decisions; the execution root `wt-media/` carries none.
 - Do not store OpenAPI, schema, DTO, or event definitions here when a provider repository owns them.
 - Do not create `changes/active`; use `delivery/active/<change-id>/change.md`.
-- After final outcomes are reflected in stable baselines and Git, move the completed record out of `delivery/active/` and `delivery/LEDGER.md` into `delivery/completed/`. The record itself is kept as-is — never deleted, rewritten, or merged. See `delivery/completed/README.md` for the archive boundary.
+- After final outcomes are reflected in stable baselines and Git, move the completed record from `delivery/active/` to `delivery/completed/` and remove its row from `delivery/LEDGER.md`. Keep the completed record as-is. See `delivery/completed/README.md` for the read-only rules.
 
 ## Verification
 
@@ -105,7 +105,7 @@ python3 scripts/wt.py dev fast|repo|integration|e2e|real|example [--repo wt-medi
 python3 scripts/wt.py test fast|repo|integration|e2e|real [--repo wt-media-cloud] [--change CHG-ID] [--plan]
 ```
 
-`chg start` provisions `.worktrees/<CHG-ID>/<repository>` next to the main Workspace repository. The Workspace worktree is the execution root. `affected_repos` authorizes the partner worktrees. Register the approved record on Workspace `origin/main` and confirm the local `origin/main` tracking refs before starting. The command pins those exact commits, checks archived dependency commits against each repository's local `main`, and leaves the main checkouts on their existing branches. If an old archive lacks commit evidence, record the reviewed SHAs in `dependency_merge_commits`.
+`chg start` provisions `.worktrees/<CHG-ID>/<repository>` next to the main Workspace repository. The Workspace worktree is the execution root. `affected_repos` authorizes the partner worktrees. Register the approved record on Workspace `origin/main` before starting. For a new managed group, the command refreshes `origin/main` for the affected repositories, checks the dependency commits recorded in `delivery/completed/` against the corresponding `origin/main`, and pins each worktree's base in the manifest. This preflight also runs for `chg start --plan`. The main checkouts stay on their existing branches. If a completed dependency record lacks commit evidence, record the reviewed SHAs in `dependency_merge_commits`.
 
 After `chg start` prepares the workspace and execution context, use `session start <CHG> --prompt "..."` to run the first Codex turn.
 
@@ -115,9 +115,11 @@ After committing, preview one delivery repository with `chg pr <CHG> --repo clou
 
 Start again after correcting a creation failure. WT reconciles existing worktrees against the pinned paths, Git registrations, branch and HEAD before creating the remaining trees. WT can repair an owned Git initialization that left a missing directory or missing tracked files. It preserves ambiguous paths, branches and other local changes for review.
 
-From the primary Workspace, run `chg remove <CHG> --plan` to check the entire group for active writers, an archived `DONE` record on `origin/main`, merged HEADs, and dirty, ignored or unknown files. Review local artifacts before cleanup, including the generated `.ai/CURRENT_CONTEXT.md`. Run `chg remove <CHG>` to remove eligible worktrees and retain branch refs and machine receipts.
+After all Done When checks pass and the delivery PRs merge, move the `DONE` record and its evidence from `delivery/active/<CHG-ID>/` to `delivery/completed/<CHG-ID>/` and remove its row from `delivery/LEDGER.md`. Record the reviewed `merge_commits` if another CHG depends on this one. Merge those Workspace changes through a PR and synchronize local `main` before previewing cleanup.
 
-Use `chg remove <CHG> --repo cloud` to remove only the Cloud worktree under the same archive and merge gates. `chg status <CHG>` distinguishes recorded removals from missing paths. A later whole-group removal checks the remaining trees and removes the group directory after the last tree.
+From the primary Workspace, run `chg remove <CHG> --plan` to check the entire group for active writers, a `DONE` record in `delivery/completed/` on `origin/main`, merged HEADs, and dirty, ignored or unknown files. Cleanup allows ignored Python artifacts (`*.py[cod]` and `*$py.class`), including bytecode under `__pycache__/`. Other ignored files, including `.ai/CURRENT_CONTEXT.md`, require manual review. Run `chg remove <CHG>` to remove eligible worktrees and retain branch refs and machine receipts.
+
+Use `chg remove <CHG> --repo cloud` to remove only the Cloud worktree under the same cleanup checks. `chg status <CHG>` distinguishes recorded removals from missing paths. A later whole-group removal checks the remaining trees and removes the group directory after the last tree.
 
 `chg resume` regenerates the navigation snapshot and prints the checkpoint, references and Git state. A linked checkout generates its own snapshot. The primary checkout also retains its existing execution Skill generation. For an established CHG without a manifest, `chg verify --existing-checkout` explicitly selects the current workflow. Linked checkouts without a manifest can navigate their local Workspace and have no implicit partner paths. `chg verify` uses the CHG's risk, affected repositories and optional `verify_scenarios`. From the main Workspace, `status` displays the primary checkouts and all registered CHGs. Within a managed worktree, `dev`, `test` and `status` use that CHG's mapping automatically.
 
@@ -129,7 +131,7 @@ Use `chg remove <CHG> --repo cloud` to remove only the Cloud worktree under the 
 | `e2e` | Workspace `bin/control.sh start` | Workspace `bin/control.sh verify` |
 | `real` | Print real-environment preparation | Print the external-effect and manual-evidence checklist |
 
-`--plan` validates repository paths before printing commands and leaves Git, services and receipts untouched. Omit `--repo` for `integration`, `e2e` and `real`. Managed `integration` and `e2e` require all three runtime worktrees. The local control entry serializes access to shared services. A successful or interrupted start retains its environment claim until `bin/control.sh stop` succeeds from the owning Workspace with the same runtime directory. Record real acceptance in CHG evidence. Use `checkpoint.md` for handoff when needed.
+`dev --plan` and `test --plan` validate repository paths before printing commands and leave Git, services and receipts untouched. Omit `--repo` for `integration`, `e2e` and `real`. Managed `integration` and `e2e` require all three runtime worktrees. The local control entry serializes access to shared services. A successful or interrupted start retains its environment claim until `bin/control.sh stop` succeeds from the owning Workspace with the same runtime directory. Record real acceptance in CHG evidence. Use `checkpoint.md` for handoff when needed.
 
 `control.sh start` verifies the headless combination before handing the Agent port to the packaged Desktop. After handover, `control.sh verify` cannot authenticate to that Sidecar; verify its authenticated readiness through the Desktop work-environment panel and the real business action, and record both results in CHG evidence.
 

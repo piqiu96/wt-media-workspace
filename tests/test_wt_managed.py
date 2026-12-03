@@ -575,6 +575,9 @@ os.execv({git!r}, [{git!r}, *args])
 
     def test_cleanup_preflight_protects_group_until_all_checks_pass(self):
         change_id = IDS[0]
+        with (self.root / ".gitignore").open("a") as patterns:
+            patterns.write((SOURCE / ".gitignore").read_text() + "\n.env\n")
+        self.commit(self.root)
         self.cli("chg", "start", change_id)
         self.assertIn("still active", self.cli("chg", "remove", change_id, "--plan", success=False))
         archive = self.root / "delivery" / "completed" / change_id / "change.md"
@@ -596,6 +599,33 @@ os.execv({git!r}, [{git!r}, *args])
         (cloud / "ignored" / "artifact").touch()
         self.assertIn("dirty or ignored", self.cli("chg", "remove", change_id, success=False))
         shutil.rmtree(cloud / "ignored")
+        cache = workspace / "test cache" / "__pycache__"
+        cache.mkdir(parents=True)
+        (cache / "fixture.cpython-312.pyc").touch()
+        self.assertIn(f"remove worktree {workspace}", self.cli("chg", "remove", change_id, "--plan"))
+        for artifact in (workspace / "legacy.pyo", workspace / "extension.pyd", workspace / "fixture$py.class"):
+            artifact.touch()
+            self.git(workspace, "check-ignore", "--", str(artifact))
+        for protected in (cache / "unknown\nartifact", workspace / ".env"):
+            with self.subTest(protected=protected.name):
+                protected.write_text("preserve")
+                self.git(workspace, "check-ignore", "--", str(protected))
+                self.assertIn("dirty or ignored", self.cli("chg", "remove", change_id, "--plan", success=False))
+                self.assertIn("dirty or ignored", self.cli("chg", "remove", change_id, success=False))
+                self.assertEqual(protected.read_text(), "preserve")
+                self.assertTrue(cloud.is_dir())
+                protected.unlink()
+        tracked = workspace / ".gitignore"
+        linked = cache / "linked.pyc"
+        linked.symlink_to(tracked)
+        self.assertIn("dirty or ignored", self.cli("chg", "remove", change_id, "--plan", success=False))
+        self.assertTrue(linked.is_symlink())
+        linked.unlink()
+        original = tracked.read_text()
+        tracked.write_text(original + "\n# local change\n")
+        self.assertIn("dirty or ignored", self.cli("chg", "remove", change_id, success=False))
+        self.assertTrue(cloud.is_dir())
+        tracked.write_text(original)
         (cloud / "unmerged").touch()
         head = self.commit(cloud, upstream=False)
         self.assertIn("not merged", self.cli("chg", "remove", change_id, success=False))

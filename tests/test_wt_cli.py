@@ -243,6 +243,34 @@ class WTCLITests(unittest.TestCase):
         self.assertNotIn("verify_m1_integration.py", text)
         self.assertNotIn("verify_m0_config.py", text)
 
+    def test_workspace_verify_inherits_python_environment(self) -> None:
+        change = read_change(self.change(risk="L"))
+        tests = self.root / "tests"
+        tests.mkdir()
+        (tests / "test_fixture.py").write_text(
+            "import os\n"
+            "import unittest\n"
+            "from pathlib import Path\n\n"
+            "class Fixture(unittest.TestCase):\n"
+            "    def test_fixture(self):\n"
+            "        Path('verify-ran').write_text(os.environ['PYTHONDONTWRITEBYTECODE'])\n",
+            encoding="utf-8",
+        )
+        self.commit(self.root)
+        self.git(self.root, "push", "origin", "main")
+        existing_checkout = self.root.parent / "existing-workspace"
+        self.git(self.root, "worktree", "add", "--detach", str(existing_checkout))
+        env = {"PYTHONDONTWRITEBYTECODE": "", "PYTHONPYCACHEPREFIX": ""}
+        with patch.dict("os.environ", env), contextlib.redirect_stdout(io.StringIO()):
+            with self.subTest(checkout="existing"):
+                cmd_verify(change, plan=False, root=existing_checkout, existing_checkout=True)
+                self.assertEqual((existing_checkout / "verify-ran").read_text(), "")
+            with patch("scripts.chg.start.prepare_workspace"):
+                cmd_start(change, root=self.root)
+            cmd_verify(change, plan=False, root=self.root)
+        task = self.root.parent / ".worktrees" / change.change_id / self.root.name
+        self.assertEqual((task / "verify-ran").read_text(), "")
+
     def test_risk_h_adds_contract_gate_for_runtime_repo(self) -> None:
         change = read_change(self.change(affected='["wt-media-cloud"]', risk="H"))
         output = io.StringIO()
