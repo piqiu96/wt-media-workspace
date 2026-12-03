@@ -42,11 +42,11 @@ class DocsCheckTests(unittest.TestCase):
     def build_compliant_tree(self) -> None:
         for directory in ("bin", "config", "skills", "scripts"):
             (self.root / directory).mkdir()
+        self.write("README.md", "# Project\n\n[Docs](docs/README.md)\n")
         self.write("docs/README.md", ALWAYS + """
 # Documents
 
 - [Product](product/README.md)
-- [Design](design/README.md)
 - [Engineering](engineering/README.md)
 - [Standards](standards/README.md)
 - [Contracts](contracts/README.md)
@@ -55,7 +55,7 @@ class DocsCheckTests(unittest.TestCase):
 - [Reference](reference/README.md)
 """)
         for directory in (
-            "docs/design", "docs/product", "docs/engineering", "docs/standards",
+            "docs/product", "docs/engineering", "docs/standards",
             "docs/contracts", "docs/decisions", "docs/devops", "docs/reference",
         ):
             self.write(f"{directory}/README.md", STABLE + "\n# Index\n")
@@ -95,9 +95,13 @@ class DocsCheckTests(unittest.TestCase):
     def test_compliant_tree_has_no_errors(self) -> None:
         self.assertEqual(self.check(), [])
 
-    def test_design_working_document_links_are_checked(self) -> None:
-        self.write("docs/design/ongoing.md", "# Design\n\n[Missing](missing.md)\n")
-        self.assertIn("broken relative link: docs/design/ongoing.md -> missing.md", self.check())
+    def test_retired_design_directory_is_not_registered(self) -> None:
+        self.write("docs/design/README.md", STABLE + "\\n# Retired Design\\n")
+        self.assertIn("docs/design/ is not registered in docs/README.md", self.check())
+
+    def test_root_readme_relative_links_are_checked(self) -> None:
+        self.write("README.md", "# Project\\n\\n[Missing](missing.md)\\n")
+        self.assertIn("broken relative link: README.md -> missing.md", self.check())
 
     def test_missing_index_is_reported(self) -> None:
         (self.root / "docs/contracts/README.md").unlink()
