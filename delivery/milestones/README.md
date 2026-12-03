@@ -61,7 +61,7 @@ M8互动、M9效果采集退出当前未来路线，原编号不复用；任务�
 
 执行时同步更新 Master 与闭环卡的状态、Active CHG，按实际 CHG 的 `parent` 核对归属；候选名称不是永久约束。`NOT_STARTED` 保留候选规划；`IN_PROGRESS` / `VERIFYING` 核对当前 CHG，无 Active CHG 的阶段间隙或待签收阶段需在两处 Evidence 字段引用已有交付证据；`DONE` 必须退出 Active CHG，并在两处引用验收证据。M10 的当前状态与证据由 Master 保存，不改写首次上线历史记录。
 
-Cloud 已验收原型作为页面基线继续使用，原型验收证据从[发布设计导航](../../docs/design/publishing.md)读取；[首次上线](M-first-production-release.md)仅提供原范围的打包/部署证据，不能证明真实发布能力完成。
+Cloud 已验收原型作为页面基线继续使用，原型入口见 [publishing-design 原型](https://github.com/piqiu96/wt-media-cloud/tree/main/web/example/proto/publishing-design)，验收证据以对应 CHG 记录为准；[首次上线](M-first-production-release.md)仅提供原范围的打包/部署证据，不能证明真实发布能力完成。
 
 ## 页面实施与验收基线
 
