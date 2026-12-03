@@ -30,7 +30,7 @@ PRD 负责用户视角的核心业务流程、规则、边界、状态和动作�
 
 - `delivery/LEDGER.md`：当前交付索引。
 - [已确认、尚未启动的工作](../delivery/planned/README.md)。
-- [正在执行的 CHG](../delivery/active/LEDGER.md)。
+- [当前交付索引](../delivery/LEDGER.md)：查看正在执行和已确认的交付。
 - [当前 Milestone](../delivery/milestones/README.md)。
 - [已完成交付](../delivery/completed/README.md)：只保留确有追溯价值的最终交付记录。
 - [专项报告](../delivery/reports/README.md)：只保留有独立价值的审计和检查报告。
