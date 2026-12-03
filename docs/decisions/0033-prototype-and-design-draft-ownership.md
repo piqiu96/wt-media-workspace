@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted — 2026-11-09, following the user's confirmed migration and draft-lifecycle decisions.
+Superseded — 2026-12-04. The `docs/design/` working-document location decision is retired by the current [文档与知识事实治理规范](../standards/文档与知识事实治理规范.md) §2. The prototype ownership decision remains effective.
 
 ## Context
 
