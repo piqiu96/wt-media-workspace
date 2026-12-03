@@ -32,7 +32,8 @@ class LockBusy(WTError):
     pass
 
 
-def git_result(repo: Path, *args: str, pass_fds: tuple[int, ...] = ()) -> subprocess.CompletedProcess:
+def git_result(repo: Path, *args: str, pass_fds: tuple[int, ...] = (),
+               text: bool = True) -> subprocess.CompletedProcess:
     local_keys = {
         "GIT_DIR", "GIT_WORK_TREE", "GIT_COMMON_DIR", "GIT_INDEX_FILE",
         "GIT_OBJECT_DIRECTORY", "GIT_ALTERNATE_OBJECT_DIRECTORIES", "GIT_NAMESPACE",
@@ -41,7 +42,7 @@ def git_result(repo: Path, *args: str, pass_fds: tuple[int, ...] = ()) -> subpro
     env = {key: value for key, value in os.environ.items() if key not in local_keys}
     return subprocess.run(
         ["git", "--no-optional-locks", "-C", str(repo), *args],
-        capture_output=True, text=True, env=env, check=False, pass_fds=pass_fds,
+        capture_output=True, text=text, env=env, check=False, pass_fds=pass_fds,
     )
 
 
@@ -344,8 +345,19 @@ def _intent(root: Path, change: ChangeMetadata, dependency_bases: dict[str, str]
     return {"version": 1, "change": change.change_id, "phase": "preparing", "repositories": rows}
 
 
-def _clean(path: Path) -> bool:
-    return not git(path, "status", "--porcelain", "--ignored", "--untracked-files=all")
+def _clean(path: Path, *, allow_python_artifacts: bool = False) -> bool:
+    result = git_result(path, "status", "--porcelain", "-z", "--ignored", "--untracked-files=all", text=False)
+    if result.returncode:
+        raise WTError(f"{path}: cannot inspect worktree status: {os.fsdecode(result.stderr).strip()}")
+    if not allow_python_artifacts:
+        return not result.stdout
+    for entry in filter(None, result.stdout.split(b"\0")):
+        if not entry.startswith(b"!! ") or not entry.endswith((b".pyc", b".pyo", b".pyd", b"$py.class")):
+            return False
+        artifact = path / os.fsdecode(entry[3:])
+        if artifact.is_symlink() or not artifact.is_file():
+            return False
+    return True
 
 
 def _initially_missing(path: Path) -> list[str]:
@@ -498,7 +510,7 @@ def cleanup(root: Path, change_id: str, plan: bool, pass_fds: tuple[int, ...] = 
             raise WTError(f"{path}: Git worktree is locked; cleanup refused")
         if present(path):
             head = tree_head(path, row, change_id)
-            if not _clean(path):
+            if not _clean(path, allow_python_artifacts=True):
                 raise WTError(f"{path}: dirty or ignored files; cleanup refused")
             remaining[path] = (source, row, head, True)
         elif (row.get("cleanup") == "removing" or legacy_removal) and not any(
@@ -529,8 +541,8 @@ def cleanup(root: Path, change_id: str, plan: bool, pass_fds: tuple[int, ...] = 
             rows[name]["cleanup"] = "removing"
     write_receipt(receipt, data)
     for path, (source, row, head, exists) in reversed(list(remaining.items())):
-        if (present(path) != exists
-                or (exists and (tree_head(path, row, change_id) != head or not _clean(path)))):
+        if (present(path) != exists or (exists and (
+                tree_head(path, row, change_id) != head or not _clean(path, allow_python_artifacts=True)))):
             raise WTError(f"{path}: HEAD or local files changed after cleanup preflight")
         git(source, "worktree", "remove", str(path), pass_fds=pass_fds)
     for name in paths:

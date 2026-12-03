@@ -50,10 +50,16 @@
 
 原生 Codex rollout 的 `session_meta` 中 ID 与上述 UUID 一致，`cwd` 与受管 Worktree 路径一致。中断前后及恢复后的 `git diff --no-ext-diff --binary | git hash-object --stdin` 指纹为 `c0365869510abdcf09fcdcfcc06c9efcac1b507e`。验证进行了单个原生 Session 的多轮操作。常规测试套件包含使用替身的并发覆盖。真实双 CHG 并行验收留待后续。
 
-## 修复与未完成项
+## 初版修复与未完成项
 
 - 验收子进程会在 Workspace Worktree 写入 Python 字节码缓存，清理门禁会把它们视为本地文件。修复将禁写字节码限制在 Workspace 验证子进程，依据逻辑仓库身份选用，同样覆盖自定义目录名的既有 Worktree。`dev` 子进程沿用原环境。
 - 修正入口文档中已过时的本地 `main` 依赖说明，补齐已有的归档步骤。PR #79 的 Fetch 和依赖验证实现保持原样。
 - 本轮补丁已接受独立 Review，并修正目录名判断、环境作用域以及测试误判风险。
 - 提交前再次执行 `wt chg verify <ID>`，退出 `0`，218 项通过、19 项跳过。当前 Worktree 的 56 个被 Git 忽略的 `.pyc` 已移到本机临时备份，逐文件核对 SHA-256 一致。Worktree 中的 `.pyc` 计数为 0，`.ai/CURRENT_CONTEXT.md` 与锁文件保留。
 - 当前 CHG 的真实归档和 Worktree 删除将等待 `Done When` 满足。最终交付 PR 合入后，经 Workspace PR 提交 `DONE` 归档与 Ledger 更新，同步 `main`，人工核对本地文件，再在主 Workspace 运行 `chg remove --plan`。本轮通过受控测试验证归档与清理门禁，当前 Worktree 继续保留。
+
+## PR #80 清理修订
+
+- Workspace 为 `__pycache__/`、`*.py[cod]` 和 `*$py.class` 设置 Git Ignore。验证子进程继承调用方环境。
+- WT 清理预检和删除前复检均保留 ignored 文件检查，仅放行匹配 Python 产物模式的 ignored 普通文件。临时 Worktree 测试覆盖实际删除，以及对其他 ignored 文件、缓存目录里的未知文件、`.env`、符号链接、未提交改动和普通未跟踪文件的保护。
+- `python3 -B -m unittest discover -s tests` 退出 `0`，共运行 237 项，218 项通过、19 项按条件跳过。文档、Delivery、Product/Master Plan、AI Workspace、Skills 和 Workspace 配置检查均退出 `0`。

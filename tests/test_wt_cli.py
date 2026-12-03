@@ -243,16 +243,17 @@ class WTCLITests(unittest.TestCase):
         self.assertNotIn("verify_m1_integration.py", text)
         self.assertNotIn("verify_m0_config.py", text)
 
-    def test_workspace_verify_does_not_leave_python_bytecode(self) -> None:
+    def test_workspace_verify_inherits_python_environment(self) -> None:
         change = read_change(self.change(risk="L"))
         tests = self.root / "tests"
         tests.mkdir()
         (tests / "test_fixture.py").write_text(
+            "import os\n"
             "import unittest\n"
             "from pathlib import Path\n\n"
             "class Fixture(unittest.TestCase):\n"
             "    def test_fixture(self):\n"
-            "        Path('verify-ran').touch()\n",
+            "        Path('verify-ran').write_text(os.environ['PYTHONDONTWRITEBYTECODE'])\n",
             encoding="utf-8",
         )
         self.commit(self.root)
@@ -263,14 +264,12 @@ class WTCLITests(unittest.TestCase):
         with patch.dict("os.environ", env), contextlib.redirect_stdout(io.StringIO()):
             with self.subTest(checkout="existing"):
                 cmd_verify(change, plan=False, root=existing_checkout, existing_checkout=True)
-                self.assertTrue((existing_checkout / "verify-ran").is_file())
-                self.assertFalse((existing_checkout / "tests" / "__pycache__").exists())
+                self.assertEqual((existing_checkout / "verify-ran").read_text(), "")
             with patch("scripts.chg.start.prepare_workspace"):
                 cmd_start(change, root=self.root)
             cmd_verify(change, plan=False, root=self.root)
         task = self.root.parent / ".worktrees" / change.change_id / self.root.name
-        self.assertTrue((task / "verify-ran").is_file())
-        self.assertFalse((task / "tests" / "__pycache__").exists())
+        self.assertEqual((task / "verify-ran").read_text(), "")
 
     def test_risk_h_adds_contract_gate_for_runtime_repo(self) -> None:
         change = read_change(self.change(affected='["wt-media-cloud"]', risk="H"))

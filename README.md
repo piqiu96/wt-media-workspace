@@ -117,7 +117,7 @@ Start again after correcting a creation failure. WT reconciles existing worktree
 
 After all Done When checks pass and the delivery PRs merge, archive the `DONE` record and its evidence under `delivery/completed/<CHG-ID>/` and remove the corresponding active record and Ledger row. Record the reviewed `merge_commits` if another CHG depends on this one. Merge those Workspace changes through a PR and synchronize local `main` before previewing cleanup.
 
-From the primary Workspace, run `chg remove <CHG> --plan` to check the entire group for active writers, an archived `DONE` record on `origin/main`, merged HEADs, and dirty, ignored or unknown files. Review local artifacts before cleanup, including the generated `.ai/CURRENT_CONTEXT.md`. Run `chg remove <CHG>` to remove eligible worktrees and retain branch refs and machine receipts.
+From the primary Workspace, run `chg remove <CHG> --plan` to check the entire group for active writers, an archived `DONE` record on `origin/main`, merged HEADs, and dirty, ignored or unknown files. Cleanup allows ignored Python artifacts (`*.py[cod]` and `*$py.class`), including bytecode under `__pycache__/`. Other ignored files, including `.ai/CURRENT_CONTEXT.md`, require manual review. Run `chg remove <CHG>` to remove eligible worktrees and retain branch refs and machine receipts.
 
 Use `chg remove <CHG> --repo cloud` to remove only the Cloud worktree under the same archive and merge gates. `chg status <CHG>` distinguishes recorded removals from missing paths. A later whole-group removal checks the remaining trees and removes the group directory after the last tree.
 

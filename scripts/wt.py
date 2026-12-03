@@ -4,7 +4,6 @@
 from __future__ import annotations
 
 import argparse
-import os
 import subprocess
 import sys
 from contextlib import nullcontext
@@ -81,14 +80,13 @@ REPO_TEST = {
 }
 
 
-def run_command(repo: Path, command: list[str], plan: bool, *, workspace_check: bool = False) -> None:
+def run_command(repo: Path, command: list[str], plan: bool) -> None:
     if not repo.is_dir():
         raise WTError(f"working directory unavailable: {repo}")
     print(f"{repo}: {' '.join(command)}", flush=True)
     if plan:
         return
-    env = {**os.environ, "PYTHONDONTWRITEBYTECODE": "1"} if workspace_check else None
-    result = subprocess.run(command, cwd=repo, check=False, pass_fds=command_fds.get(), env=env)
+    result = subprocess.run(command, cwd=repo, check=False, pass_fds=command_fds.get())
     if result.returncode:
         raise WTError(f"{repo.name}: command failed with exit {result.returncode}: {' '.join(command)}")
 
@@ -103,7 +101,7 @@ def contract_gate(paths: dict[str, Path], plan: bool) -> None:
     command = ["python3", "scripts/verify/verify_m0_config.py"]
     if not set(RUNTIME_REPOS) <= paths.keys():
         command.append("--allow-missing-repos")
-    run_command(require_repo(paths, WORKSPACE), command, plan, workspace_check=True)
+    run_command(require_repo(paths, WORKSPACE), command, plan)
 
 
 def cmd_test(scenario: str, repo_name: str | None, plan: bool, root: Path = ROOT,
@@ -115,7 +113,7 @@ def cmd_test(scenario: str, repo_name: str | None, plan: bool, root: Path = ROOT
         repo_name = repo_name or WORKSPACE
         command = (FAST if scenario == "fast" else REPO_TEST)[repo_name]
         repo = require_repo(paths, repo_name)
-        run_command(repo, command, plan, workspace_check=repo_name == WORKSPACE)
+        run_command(repo, command, plan)
         if scenario == "repo" and repo_name == WORKSPACE:
             for script in (
                 "verify_delivery_governance.py",
@@ -123,14 +121,14 @@ def cmd_test(scenario: str, repo_name: str | None, plan: bool, root: Path = ROOT
                 "verify_skills.py",
                 "verify_product_master_alignment.py",
             ):
-                run_command(repo, ["python3", f"scripts/verify/{script}"], plan, workspace_check=True)
+                run_command(repo, ["python3", f"scripts/verify/{script}"], plan)
             contract_gate(paths, plan)
-            run_command(repo, ["python3", "scripts/docs/check.py"], plan, workspace_check=True)
-            run_command(repo, ["bash", "scripts/verify/verify-control.sh"], plan, workspace_check=True)
+            run_command(repo, ["python3", "scripts/docs/check.py"], plan)
+            run_command(repo, ["bash", "scripts/verify/verify-control.sh"], plan)
     elif scenario in {"integration", "e2e"}:
         if repo_name:
             raise WTError(f"{scenario} is a cross-repository scenario; omit --repo")
-        run_command(control_workspace(paths), ["bash", "bin/control.sh", "verify"], plan, workspace_check=True)
+        run_command(control_workspace(paths), ["bash", "bin/control.sh", "verify"], plan)
     elif scenario == "real":
         if repo_name:
             raise WTError("real is a cross-repository scenario; omit --repo")
