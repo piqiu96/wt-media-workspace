@@ -53,7 +53,7 @@
 | `docs/engineering/architecture/` | 系统架构、模块边界、分层和通信设计 |
 | `docs/engineering/specs/` | 长期有效的专题工程设计 |
 | `docs/standards/` | 跨领域的研发、设计、产品与文档实践规范；代码演进细则在此维护 |
-| Cloud `web/example/` | 原型代码与公共参考的唯一维护位置：`common/`公共示例、`proto/`业务原型；Workspace 不保留第二份代码，正式应用不依赖预览 |
+| Cloud `web/example/` | 最终原型与公共参考的唯一维护位置：`common/`公共示例、`proto/`最终业务原型；不保存 Design 工作稿，正式应用不依赖预览 |
 | `docs/contracts/` | 跨仓 API、协议、Event Schema 和数据契约 |
 | `docs/decisions/` | 已确认的架构选择、技术取舍和 ADR |
 | `docs/devops/` | 端口与部署总账：各组件监听端口、连接链路和本地/线上接法的索引 |
@@ -69,7 +69,7 @@
 
 历史分析、旧 Evidence 和已完成 Delivery 不作为当前任务的默认依据。
 
-分析结果只有在进入 Product、Architecture、Contract、Decision 或 Delivery 后，才成为正式项目事实。
+分析结果只有在进入 Product、Architecture、Contract、Decision 或 Delivery 后，才成为正式项目事实。需求探索和 Design 过程不长期入库；最终体验由 Cloud 原型表达。
 
 当前事实与历史冲突按事实归属裁定，不设产品/工程/实现的全局顺序；细则见 `docs/standards/文档与知识事实治理规范.md` §4。
 
