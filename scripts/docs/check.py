@@ -67,7 +67,7 @@ def strip_code(text: str) -> str:
 
 
 def current_documents(root: Path) -> list[Path]:
-    documents = [root / "docs/README.md"]
+    documents = [root / "README.md", root / "docs/README.md"]
     for relative in CURRENT_DOC_ROOTS:
         directory = root / relative
         if directory.is_dir():
