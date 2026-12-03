@@ -18,7 +18,6 @@ ROOT = Path(__file__).resolve().parents[2]
 
 REQUIRED_INDEXES = (
     "docs/README.md",
-    "docs/design/README.md",
     "docs/product/README.md",
     "docs/engineering/README.md",
     "docs/engineering/specs/README.md",
@@ -47,7 +46,6 @@ HEADING_RE = re.compile(r"^## \d+\.", re.MULTILINE)
 SUPERSEDED_RE = re.compile(r"^\s*(?:>\s*)?(?:\*\*)?SUPERSEDED(?:\*\*)?\b", re.MULTILINE)
 
 CURRENT_DOC_ROOTS = (
-    "docs/design",
     "docs/product",
     "docs/engineering",
     "docs/standards",
@@ -69,7 +67,7 @@ def strip_code(text: str) -> str:
 
 
 def current_documents(root: Path) -> list[Path]:
-    documents = [root / "docs/README.md"]
+    documents = [root / "README.md", root / "docs/README.md"]
     for relative in CURRENT_DOC_ROOTS:
         directory = root / relative
         if directory.is_dir():

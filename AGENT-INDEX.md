@@ -47,13 +47,12 @@
 | 位置 | 负责内容 |
 | --- | --- |
 | `docs/README.md` | 文档树入口：目录索引、标记和校验规则；分类与冲突细则指向 `docs/standards/文档与知识事实治理规范.md` |
-| `docs/` | 当前有效的正式事实，以及明确标识、完成承接后退出的设计工作稿；不保存旧版本和过程历史 |
-| `docs/design/` | 当前设计工作稿：探索、评审和待回写结论；正式内容由原 Owner 承接后移除，不是第二套 PRD 或 Delivery |
+| `docs/` | 当前有效的正式事实与必要索引；不保存设计工作稿、旧版本和过程历史 |
 | `docs/product/` | 产品需求、用户场景、功能目标和产品验收 |
 | `docs/engineering/architecture/` | 系统架构、模块边界、分层和通信设计 |
 | `docs/engineering/specs/` | 长期有效的专题工程设计 |
 | `docs/standards/` | 跨领域的研发、设计、产品与文档实践规范；代码演进细则在此维护 |
-| Cloud `web/example/` | 原型代码与公共参考的唯一维护位置：`common/`公共示例、`proto/`业务原型；Workspace 不保留第二份代码，正式应用不依赖预览 |
+| Cloud `web/example/` | 最终原型与公共参考的唯一维护位置：`common/`公共示例、`proto/`最终业务原型；不保存 Design 工作稿，正式应用不依赖预览 |
 | `docs/contracts/` | 跨仓 API、协议、Event Schema 和数据契约 |
 | `docs/decisions/` | 已确认的架构选择、技术取舍和 ADR |
 | `docs/devops/` | 端口与部署总账：各组件监听端口、连接链路和本地/线上接法的索引 |
@@ -69,9 +68,9 @@
 
 历史分析、旧 Evidence 和已完成 Delivery 不作为当前任务的默认依据。
 
-分析结果只有在进入 Product、Architecture、Contract、Decision 或 Delivery 后，才成为正式项目事实。
+分析结果只有在进入 Product、Architecture、Contract、Decision 或 Delivery 后，才成为正式项目事实。需求探索和 Design 过程不长期入库；最终体验由 Cloud 原型表达。
 
-当前事实与历史冲突按事实归属裁定，不设产品/工程/实现的全局顺序；细则见 `docs/standards/文档与知识事实治理规范.md` §4。
+当前事实与历史冲突按事实归属裁定，不设产品/工程/实现的全局顺序；细则见 `docs/standards/文档与知识事实治理规范.md` §5。
 
 
 ## 4. 上下文加载
@@ -348,7 +347,7 @@ AI 根据用户意图自动识别工作模式，不要求用户每次指定模�
 - 存在产品取舍时，先给出简短推荐并等待用户裁定，再执行依赖该裁定的修改。
 - 一批问题逐项判断模式和是否需要裁定；一个问题待裁定，不阻塞其他已授权且独立的问题。CHG 的依赖、范围和执行器约束仍按 §5 执行。
 - 重大业务、跨仓、Architecture 或 Contract 变更继续使用 §5 的 CHG 机制；工作模式不能替代任务分级、正式验收与安全约束。
-- 简单任务不强制生成 Plan；需要规划时按[文档与知识事实治理规范](docs/standards/文档与知识事实治理规范.md) §5 输出。
+- 简单任务不强制生成 Plan；复杂 CHG 仅在技术方案无法放入 `change.md` 时使用可选 `plan.md`，按本节 §5 的 CHG 文件规则执行。
 
 执行时：
 
