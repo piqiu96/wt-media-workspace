@@ -87,6 +87,22 @@ content_json 顶层存批次补充信息，items 为数组。分类、标签、�
 
 Cloud 迁移 `20261029_078_category_model.sql` 按旧字符串 ID 映射新整数 ID，逐一检查 `compose_strategies`、`compose_tasks`、`composite_outputs`、`discovery_strategies`、`source_contents`、`user_game_scopes`、`media_account_games`。任一非空旧引用未映射即阻止移除旧列。保留原有类目归属，历史空值不自动回填 `other`。
 
+### 1.6 共享窗口与代理数据
+
+第三方镜像统一使用 `bit_`、`platform_`，检测投影使用 `last_check_`。账号、窗口和代理的 `enabled` 为布尔值。代理只保存最近检测结果和原因，不设检测历史或独立代理操作表。
+
+窗口扫描每用户只保留一条 `browser_profile_syncs` 快照。确认须匹配已审核的快照编号，重复确认返回原回执。下次扫描覆盖快照，拒绝时可删除快照。窗口和代理短操作沿用现有接口，不使用通用任务、敏感许可表或独立代理审计状态机。
+
+`proxies` 使用 `BIGINT UNSIGNED AUTO_INCREMENT` 主键，API 用整数传递。窗口的 `proxy_id` 表示正式关系，`reserved_proxy_id` 和 `reserved_since` 记录本次写入预留。变更 ID 需要同步核对正式关系、在途预留和当前回执；`legacy_id` 仅用于迁移追溯。旧客户端不得向采用整数契约的 Cloud 写入代理。[历史迁移与验收证据见 CHG099](../../../delivery/completed/CHG-20261028-099/checkpoint.md)。
+
+Cloud 开始操作时保存目标的非秘密快照并预留额度。明确结算按 [PRD 第三章 §3.5.4](../../product/prd/详细文档/第三章_用户与账号管理.md#354-profile与代理关系) 执行。收到明确成功回执时，Cloud 在同一事务内按快照更新正式关系和最近确认的连接字段。
+
+#### 代理结算待裁定
+
+直接释放预留并允许重试、保留原操作先核实再结算，均为待评审方案。后一方案拟由本人 Desktop 读回协议、地址、端口并在本机比对认证，只上报一致、不一致或不可核实，掩码无法比对时不能当作一致。超时或关页如何影响预留，也属于裁定范围。
+
+裁定需分别覆盖本机可能已写入、Cloud 结算应答丢失、开始应答丢失且尚无编号。需明确原编号与动作及目标如何匹配，同结果重报如何取回回执，过期或不同结果如何保护后继预留，以及重进页面能恢复什么。纯 Cloud 解除托管与本机直连解绑分别判断。既往现场案例详见 [CHG099](../../../delivery/completed/CHG-20261028-099/checkpoint.md)。
+
 ## 2. Cloud API
 
 ### 2.1 接口边界

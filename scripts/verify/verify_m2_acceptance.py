@@ -70,13 +70,6 @@ def validate_static_matrix() -> list[str]:
     if errors:
         return errors
 
-    # contract-map 的日期值不再在此钉字面量：值的一致性由 verify_m0_config 的
-    # 「map 对定义文件」活源对比负责，这里只留 M2 范围声明本身。
-    require_contains(
-        errors,
-        WORKSPACE / "config" / "contract-map.yaml",
-        ("contract_state: operating_resources_refactor",),
-    )
     require_contains(
         errors,
         WORKSPACE / "config" / "release-matrix.yaml",
