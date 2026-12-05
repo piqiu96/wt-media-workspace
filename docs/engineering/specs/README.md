@@ -17,7 +17,7 @@ This file is the index. Every other `*.md` in this directory must be listed belo
 
 - [发布管理与运营工具工程设计](publishing-management.md)：六表与三端职责、正式创建、浏览器发布、计划推进、生成与文件引用保护；三项产品范围选择集中标记待裁定，不代表能力已经实现。
 
-- [社媒账号：数据、接口与本机执行](social-accounts.md)：矩阵维护、人工登录识别、CK 明细、写前保护与单表 JSON 接入批次；ADR-0030。
+- [社媒账号：数据、接口与本机执行](social-accounts.md)：矩阵维护、人工登录识别、CK 明细、写前保护与单表 JSON 接入批次。
 
 - 窗口与代理的事实归属、本机执行及恢复见 [ADR-0027](../../decisions/0027-operating-resource-data-and-local-execution.md#decision)，角色、同步与批量操作见 PRD 第三章 [§3.4](../../product/prd/详细文档/第三章_用户与账号管理.md#34-browser-profile-管理) 与 [§3.5](../../product/prd/详细文档/第三章_用户与账号管理.md#35-代理管理)。
 - [M4-M5 Cloud 内容生产工程设计](内容生产设计.md)：Cloud Scheduler / Worker / FFmpeg、对象存储与恢复，以及多组任务、统一批次、表／接口收敛和 MySQL 并发替换边界；区分现有实现与待实施目标（ADR-0017、ADR-0031）。

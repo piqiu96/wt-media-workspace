@@ -34,4 +34,4 @@ Cloud 合成、Agent 下载及共用页面的职责见[内容生产工程设计]
 
 ## Public site
 
-[公开官网与桌面下载](prd/详细文档/首页官网.md)是 `/home`、共享登录页与三平台安装包入口的产品事实源。部署与清单生成见[运行与部署导航](../devops/README.md)与 [ADR-0020](../decisions/0020-tagged-release-and-environment-config.md)。
+[公开官网与桌面下载](prd/详细文档/首页官网.md)定义 `/home`、共享登录页与三平台安装包入口。部署见[运行与部署导航](../devops/README.md)，清单生成见[发布工具](../../scripts/release/README.md)。

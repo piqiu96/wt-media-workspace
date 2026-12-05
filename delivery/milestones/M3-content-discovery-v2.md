@@ -2,7 +2,7 @@
 
 > 实施状态：**DONE**（2026-09-23 用户签收，见第 2.2 节）；Active CHG：无。E3 验收矩阵第 1～7 项全部通过，无 FAIL、无 NOT VERIFIED。
 > 产品方向：CONFIRMED，依据用户明确提供的 M3 Milestone；A～E1 已实施并具备真实证据。C2/E2（博主搜索与作者策略）已于 2026-09-23 暂停，本期不交付。
-> 有效 Product：[PRD 第四章 内容挖掘](../../docs/product/prd/详细文档/第四章_内容挖掘.md)；决策：[ADR-0013](../../docs/decisions/0013-m3-content-mining-entry.md)、[ADR-0014](../../docs/decisions/0014-m3-team-content-scope.md)、[ADR-0015](../../docs/decisions/0015-m3-cloud-owned-discovery-execution.md)、[ADR-0023](../../docs/decisions/0023-m3-m5-team-resources-and-production-operator.md)（验收后增量）。
+> 有效 Product：[PRD 第四章 内容挖掘](../../docs/product/prd/详细文档/第四章_内容挖掘.md)；决策：[ADR-0013](../../docs/decisions/0013-m3-content-mining-entry.md)（含 [Cloud 执行](../../docs/decisions/0013-m3-content-mining-entry.md#cloud-执行)）、[ADR-0014](../../docs/decisions/0014-m3-team-content-scope.md)（含验收后增补的[团队资源与类目](../../docs/decisions/0014-m3-team-content-scope.md#团队资源与类目)）。
 > 替代 M3-content-discovery.md 及旧 CHG-037～043 的实施资格，不将旧草案视为已完成工作。
 
 ## 1. Milestone 目标与边界

@@ -280,7 +280,7 @@ M1-R8 无 Mock 三端端到端人工验收
 |---|---|
 | 状态 | `DONE`（原 M2-A/B/C/E 于 2026-09-14 人工验收；本次扩展独立验收） |
 | 已完成基线 | 用户/会话、Desktop 环境、浏览器窗口与代理；不以旧账号页面约束新设计 |
-| 当前扩展 | 2026-10-30 用户批准 M2-D 社媒账号整体重构，按最终原型、PRD 和 ADR-0030 推进 |
+| 当前扩展 | 2026-10-30 用户批准 M2-D 社媒账号整体重构，按最终原型、PRD 和 [社媒账号整体落地方案](../docs/engineering/specs/social-accounts.md#7-整体落地方案) 推进 |
 | 闭环 | [M2-D1～D3](milestones/M2-account-runtime.md#m2-d-社媒账号重构) |
 | Active CHG | None；M2-D 实现与浮层视觉自检已完成，仍为 VERIFYING，等待人工整体签收。 |
 
@@ -354,7 +354,7 @@ A、B、C1、D、E1 已实施并有真实证据；C2、E2 已于 2026-09-23 暂�
 | 目标 | 打通素材库、我的素材、人工创建合成任务、Cloud Worker 生成成片和下载的完整闭环。 |
 | 依赖 | M3 `DONE` |
 | 闭环 | `delivery/milestones/M4-content-production.md` |
-| 产品/决策 | 第五章素材生产；ADR-0017、ADR-0021；M4-M5 Cloud 内容生产工程设计 |
+| 产品/决策 | 第五章素材生产；ADR-0017、[模板、策略与执行代码](../docs/engineering/specs/内容生产设计.md#33-compose_template-与-compose_strategy)；M4-M5 Cloud 内容生产工程设计 |
 | Active CHG | None（M4 全部 CHG 已归档，含 CHG-20261015-098） |
 | Evidence | M4-A 原功能证据见 `delivery/completed/CHG-20260924-061/evidence/`，用户签收见 `delivery/reports/2026-10-12-m4-a-signoff.md`；M4-C4 真实 FFmpeg 与 Garage 验证见 `delivery/completed/CHG-20261012-080/evidence/T-06.md`；M4-H2 统一走查与签收见 `delivery/completed/CHG-20261015-098/evidence/2026-10-27-m4-h2-m5-ac13-third-round-checklist.md` |
 | 完成日期 | 2026-10-28 |

@@ -5,12 +5,12 @@ description: Add or modify Agent platform adapters for Douyin, Bilibili, or Baij
 
 # Agent Platform Adapter Change
 
-Use this skill in the Agent checkout when changing platform-specific execution behavior. Read the capability boundary in the selected Workspace checkout at `wt-media-workspace/docs/decisions/0034-agent-platform-capabilities-and-publish-boundary.md`.
+Use this skill in the Agent checkout when changing platform-specific execution behavior. Read “平台执行边界” in the selected Workspace checkout at `wt-media-workspace/docs/decisions/0016-agent-runtime-layering-and-dependency-boundaries.md`.
 
 ## Check
 
 - Platform API calls stay under `src/wt_media_agent/clients/<platform>/`.
-  Independent capabilities belong under `src/wt_media_agent/platforms/` (ADR-0034):
+  Independent capabilities belong under `src/wt_media_agent/platforms/`:
   `src/wt_media_agent/platforms/publish.py` defines the publication contract; `src/wt_media_agent/platforms/baidu/publisher.py` contains
   BaiduPublisher and BrowserPublisher. Common browser sessions/CDP/Cookie access
   remain in `src/wt_media_agent/services/browser/`. Capabilities may combine API and browser work.

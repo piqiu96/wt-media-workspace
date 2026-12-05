@@ -1,17 +1,9 @@
-# Compatibility Policy
+# 契约兼容与破坏性变更
 
-Contracts use:
+API 主版本标识兼容边界，提供方的契约修订标识该版本下的具体定义。新增可选字段、新端点，或新增已有消费者能安全处理的枚举值，可以作为兼容变更。
 
-- API major version, such as `v1`;
-- contract revision, such as `2026.07.14.1`.
+## 破坏性变更
 
-Compatible changes may add optional fields, new enum values with safe defaults, or new endpoints.
+旧消费者不能继续按原约定工作时，先在 [Decisions](../decisions/README.md) 批准变更，明确迁移次序和回滚方法。提供方先更新正式定义；各消费者协调更新生成代码或版本锁；运行契约测试并验证实际构建和集成。正式定义生效后同步[机器映射](../../config/contract-map.yaml)，验证通过的组合登记到[发布矩阵](../../config/release-matrix.yaml)，交付证据归对应 CHG。
 
-Incompatible changes require:
-
-- a decision record under `docs/decisions`;
-- a migration plan;
-- coordinated updates to provider and consumers;
-- an updated release matrix entry.
-
-Runtime components must not dynamically download contract files. They may check compatible versions at startup or before sensitive actions.
+运行组件在启动或敏感操作前可以检查兼容性。所需主版本不兼容时必须阻止敏感操作。运行时使用随版本交付的契约，不动态下载定义文件。
