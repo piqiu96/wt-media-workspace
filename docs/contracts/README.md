@@ -1,17 +1,6 @@
 <!-- governance: class=stable default_load=task -->
 
-# Contract Governance
+# 跨仓契约
 
-This directory holds human-readable governance for cross-repository contracts. The interface provider owns each formal definition; the OpenAPI, schema, DTO, and enum files live in the owning repository, not here.
-
-## Index
-
-- [Contract map](contract-map.md): locate providers, consumers, formal revisions and integration evidence.
-- [Compatibility policy](compatibility-policy.md): how compatible changes are reviewed.
-- [Breaking-change policy](breaking-change-policy.md): what requires a new contract revision or migration.
-
-## Boundary
-
-- Do not copy an OpenAPI or schema file into this directory.
-- When a revision changes, update the provider definition first, then this index and the consumer lock in the owning consumer repository.
-- Contract revision evidence belongs in the CHG; this directory records only the stable governance rule.
+- [契约地图](contract-map.md)用于定位提供方、消费者和正式定义。OpenAPI、Schema、DTO 和枚举由提供方维护。
+- [兼容与破坏性变更](compatibility-policy.md)说明如何判断兼容性、迁移消费者及验证发布组合。

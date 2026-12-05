@@ -1,17 +1,17 @@
-# Compatibility Policy
+# 契约兼容与破坏性变更
 
-Contracts use:
+## 版本和兼容性
 
-- API major version, such as `v1`;
-- contract revision, such as `2026.07.14.1`.
+API 主版本标识兼容边界。提供方维护契约修订，标识主版本下具体的 API、Schema、枚举或错误码定义。定义有变更时更新相应修订；破坏同一主版本的调用约定时，启用新的 API 主版本或适用的版本化定义，并明确过渡期。
 
-Compatible changes may add optional fields, new enum values with safe defaults, or new endpoints.
+按已支持消费者的实际行为判断兼容性。新增可选字段、新端点，以及消费者已能安全处理的新枚举值可以兼容。删除或重命名字段、改变类型或必填性、收紧权限或改变既有状态和错误语义，凡旧消费者无法继续按原约定工作的，均按破坏性变更处理。不能证明兼容时，按破坏性变更制定迁移计划。
 
-Incompatible changes require:
+运行组件在启动或敏感操作前可以检查兼容性。所需主版本不兼容时必须阻止敏感操作。运行时使用随版本交付的契约，不动态下载定义文件。
 
-- a decision record under `docs/decisions`;
-- a migration plan;
-- coordinated updates to provider and consumers;
-- an updated release matrix entry.
+## 变更顺序和验收
 
-Runtime components must not dynamically download contract files. They may check compatible versions at startup or before sensitive actions.
+1. 从[契约地图](contract-map.md)确认提供方和全部消费者。破坏性变更须先批准变更决定，在对应 CHG 记录兼容判定、支持组合、切换条件、数据迁移及回滚办法。
+2. 提供方先更新正式定义和修订，验证实现与定义一致，再同步[机器映射](../../config/contract-map.yaml)。定义提交先行，服务切换时机由已验证的兼容窗口和发布顺序决定。
+3. 消费者依据同一提供方修订更新生成代码或版本锁，验证旧客户端行为、受支持的新旧组合及不兼容组合的安全拒绝。不能并存时，协调切换并隔离不兼容客户端。
+4. 运行提供方契约测试、受影响消费者的构建和集成测试，并核验安装版等实际发布形态中受影响的链路。验证通过的组合更新到[发布矩阵](../../config/release-matrix.yaml)，在对应 CHG 记录版本组合、结果和证据。
+5. 验证失败时中止切换。需要回滚时，恢复经过验证的提供方和消费者组合，核对已写数据能否回读及在途操作能否收尾。数据不可逆时按批准的恢复步骤处理。重新验证兼容性、关键操作及发布矩阵记录后再开放。

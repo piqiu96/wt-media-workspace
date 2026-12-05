@@ -4,9 +4,9 @@
 - Level: M
 - Milestone: `delivery/milestones/M3-content-discovery-v2.md#m3-e2-博主自动挖掘`
 - 日期：2026-09-15
-- 基线：`docs/product/prd/详细文档/第四章_内容挖掘.md`；ADR-0013。
+- 基线：`docs/product/prd/详细文档/第四章_内容挖掘.md`。
 - 当前仓库：wt-media-workspace；未开始运行时代码实施。
-- 暂停：2026-09-23 用户确认作者策略本期不做、后续版本再做。本草案不再激活，`author` 取值、字段与共用生命周期约束保留；M3-E 由 E1 与 E3 完成。见 ADR-0013 增补记录。
+- 暂停：2026-09-23 用户确认作者策略本期不做、后续版本再做。本草案不再激活，`author` 取值、字段与共用生命周期约束保留；M3-E 由 E1 与 E3 完成。
 
 ## 独立目标与前置
 

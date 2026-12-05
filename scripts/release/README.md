@@ -64,6 +64,8 @@ https://github.com/piqiu96/wt-media-desktop/compare/v0.1.0-rc.8...v0.1.0-rc.9
 
 该版本的公开 Cloud origin 见 `releases/manifests/<产品Tag>.yaml` 的 `cloud_origin`。`scripts/release/stage_config.py` 将它写入打包用的 Desktop 和 Agent `cloud.base_url`，并更新 Desktop 的 `browser.csp_connect_src`。现场 profile 决定安装布局和健康探针，站点配置决定 HTTPS 入口。部署和回退见 [Cloud 部署手册](https://github.com/piqiu96/wt-media-cloud/blob/main/deploy/DEPLOYMENT.md)。
 
+RC 与正式包分别取目标环境的 Cloud origin，本机 Agent 与 BitBrowser 连接保留回环边界。使用不可连接的测试地址时，只能验收打包链。数据库、对象存储和平台凭据由 Cloud 服务器受控配置提供，不进入 Manifest、制品或客户端。FFmpeg/FFprobe 只随 Cloud 分发，须记录来源、许可证和 SHA-256。联合构建读取私有组件时只授予所需读取权限。
+
 ### 手动兜底
 
 只更新桌面端而不重新部署 Cloud 包，或回滚后需要钉住指定版本时，在服务器上直接运行生成脚本（单文件、纯标准库、无需 `gh`）：

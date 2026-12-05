@@ -1,6 +1,6 @@
 # 社媒账号：数据、接口与本机执行
 
-产品规则见[第三章 §3.3](../../product/prd/详细文档/第三章_用户与账号管理.md#33-社媒账号管理)，交互评审见[社媒账号场景](https://github.com/piqiu96/wt-media-cloud/blob/main/web/example/README.md#社媒账号)，工程取舍见[ADR-0030](../../decisions/0030-social-account-rebuild.md)。本文定义目标设计，实施及验收状态归 Delivery。正式 OpenAPI、Schema 和 DTO 由提供方维护。
+产品规则见[第三章 §3.3](../../product/prd/详细文档/第三章_用户与账号管理.md#33-社媒账号管理)，交互评审见[社媒账号场景](https://github.com/piqiu96/wt-media-cloud/blob/main/web/example/README.md#社媒账号)。原账号方案尚未上线时，已确认以一套日常维护、人工登录识别和 Cookie 接入流程替代旧开户方案。该取舍限于账号业务；共享窗口、代理和本机执行继续按 [窗口和代理执行](../architecture/社媒运营平台模块分界分层和通信规约.md#窗口和代理执行) 复用。本文定义目标设计，实施及验收状态归 Delivery。正式 OpenAPI、Schema 和 DTO 由提供方维护。
 
 ## 1. 数据归属与四张领域表
 
@@ -77,6 +77,32 @@ content_json 顶层存批次补充信息，items 为数组。分类、标签、�
 
 单项由 batch_id+row_number 定位；数组下标不作为业务身份，不生成单项 UUID。attempt 在开始实际执行及明确失败后重新执行时递增；操作编号由 Cloud 派生为 import:{batch_id}:{row_number}:{attempt}，无需另存随机 UUID。需要额外保存的外部窗口 ID、创建回执、写前指纹或跳过前状态，仅在相应步骤写入该单项，不建立独立历史或阶段表。
 
+### 1.5 平台标识与类目引用
+
+数据库、Cloud API、业务 Schema/Enum 和 Agent 使用稳定英文平台代码。Cloud Web 与 Desktop 共用 `web/src/shared/utils/platforms.js` 的中文标签和能力选项，`platformLabel` 遇到未知值时显示调用方指定的文案或 `-`。挖掘与内容池使用 `douyin`，社媒账号使用 `bilibili`、`baidu`；`xhs` 仅预留名称。新增平台时同步调整页面能力选项、标签、Cloud 枚举及数据库约束，以及受影响的 Agent 登录与身份识别、提供方契约和消费者。展示归属见[前端架构与视觉规范](../../standards/frontend/前端架构与视觉规范.md)。
+
+`baijiahao` 改名为 `baidu` 涉及存量数据。Cloud 迁移 `20261027_076` 先移除旧 CHECK、改写值、再加新 CHECK；同批次随后更新 Agent，最后更新 Desktop 的 `contracts.lock.json`。新 Cloud 会拒绝旧代码。回退需要协调反向数据改写、恢复旧 CHECK 和匹配的组件版本。该迁移只处理 `baijiahao`，其他历史别名（如 `xiaohongshu`）须另行核对。该次组合和验证范围见[发布矩阵](../../../config/release-matrix.yaml)的 `platform-identifier-rename-20261027`。
+
+`categories` 替代 `operation_games`，以 `BIGINT UNSIGNED AUTO_INCREMENT` 为主键，保存 `type`、`name`、`enabled`、`remark` 和创建、更新时间。`type` 是代码，新增类型需同步代码与展示标签；`name` 原样保存点号。目录不设 `parent_id`、路径或排序字段。用户授权和账号关联分别使用 `user_category_scopes` 和 `media_account_categories`。接口统一使用 `category_id` / `category_ids`，旧 `game_id` / `game_ids` 退出读写。各业务单选、多选、历史空值和可选类型见[第三章 §3.2.2](../../product/prd/详细文档/第三章_用户与账号管理.md#322-运营团队与类目范围)与 [§3.3.4](../../product/prd/详细文档/第三章_用户与账号管理.md#334-类目与标签)。
+
+Cloud 迁移 `20261029_078_category_model.sql` 按旧字符串 ID 映射新整数 ID，逐一检查 `compose_strategies`、`compose_tasks`、`composite_outputs`、`discovery_strategies`、`source_contents`、`user_game_scopes`、`media_account_games`。任一非空旧引用未映射即阻止移除旧列。保留原有类目归属，历史空值不自动回填 `other`。
+
+### 1.6 共享窗口与代理数据
+
+第三方镜像统一使用 `bit_`、`platform_`，检测投影使用 `last_check_`。账号、窗口和代理的 `enabled` 为布尔值。代理只保存最近检测结果和原因，不设检测历史或独立代理操作表。
+
+窗口扫描每用户只保留一条 `browser_profile_syncs` 快照。确认须匹配已审核的快照编号，重复确认返回原回执。下次扫描覆盖快照，拒绝时可删除快照。窗口和代理短操作沿用现有接口，不使用通用任务、敏感许可表或独立代理审计状态机。
+
+`proxies` 使用 `BIGINT UNSIGNED AUTO_INCREMENT` 主键，API 用整数传递。窗口的 `proxy_id` 表示正式关系，`reserved_proxy_id` 和 `reserved_since` 记录本次写入预留。变更 ID 需要同步核对正式关系、在途预留和当前回执；`legacy_id` 仅用于迁移追溯。旧客户端不得向采用整数契约的 Cloud 写入代理。[历史迁移与验收证据见 CHG099](../../../delivery/completed/CHG-20261028-099/checkpoint.md)。
+
+Cloud 开始操作时保存目标的非秘密快照并预留额度。明确结算按 [PRD 第三章 §3.5.4](../../product/prd/详细文档/第三章_用户与账号管理.md#354-profile与代理关系) 执行。收到明确成功回执时，Cloud 在同一事务内按快照更新正式关系和最近确认的连接字段。
+
+#### 代理结算待裁定
+
+直接释放预留并允许重试、保留原操作先核实再结算，均为待评审方案。后一方案拟由本人 Desktop 读回协议、地址、端口并在本机比对认证，只上报一致、不一致或不可核实，掩码无法比对时不能当作一致。超时或关页如何影响预留，也属于裁定范围。
+
+裁定需分别覆盖本机可能已写入、Cloud 结算应答丢失、开始应答丢失且尚无编号。需明确原编号与动作及目标如何匹配，同结果重报如何取回回执，过期或不同结果如何保护后继预留，以及重进页面能恢复什么。纯 Cloud 解除托管与本机直连解绑分别判断。既往现场案例详见 [CHG099](../../../delivery/completed/CHG-20261028-099/checkpoint.md)。
+
 ## 2. Cloud API
 
 ### 2.1 接口边界
@@ -144,10 +170,10 @@ Agent 只执行本机和平台能力；Cloud browser_profile_id 是数据库 ID�
 ## 5. 清理与执行边界
 
 - 删除旧 AccountOpeningPage.vue、/account-opening 路由菜单及旧入口专用角色判断；批量入口回归账号模块。
-- 删除 /account-groups、模型/Service/Repository/客户端及 media_account_groups 表；后续任务固化账号 ID，不建替代组中心。
+- 删除 /account-groups、模型/Service/Repository/客户端及 media_account_groups 表；后续任务按筛选结果固化账号 ID，不建替代组中心。
 - 删除手填 identify、资料更新中的身份/登录状态、批量 tags/add/remove；资料 PATCH 原子更新标签。
 - Cookie 更新闭环替换旧 read-sync 与把保存值当实时值的路径，更新直接消费者，不保留长期转发别名。保留 original_cookie/active_cookie，新增必要写前值与当前处理；不建立 Cookie 版本表、版本指针、独立接入明细表或逐项 UUID。
-- 历史迁移链不改写；追加迁移只操作 Cloud 数据库，不删除共享资源，不触及外部真实窗口/Cookie。执行前核对目标环境、已有记录和反向引用。
+- 保留历史建库链。旧开户业务未上线，无需为其另建数据兼容流程。追加迁移只操作 Cloud 数据库；执行前核对目标环境、已有记录和反向引用。迁移不删除共享资源或真实窗口，不清 Cookie，也不触发自动登录。
 - 当前原型仅 example/proto/social-accounts/index.html；移除冲突当前正文，按治理规范保留有价值的旧决策理由和归档证据，不复制多套 PRD/设计。
 
 ## 6. 验证
@@ -173,13 +199,15 @@ Agent 只执行本机和平台能力；Cloud browser_profile_id 是数据库 ID�
 
 | 归属 | 本次落地责任 |
 | --- | --- |
-| Workspace | 保持 PRD、ADR-0030、本文、原型和 CHG 范围一致；清理冲突当前结论，不保留并行方案 |
+| Workspace | 维护 PRD、本文、原型和 CHG 的账号业务范围；共享窗口与代理执行边界见[窗口和代理执行](../architecture/社媒运营平台模块分界分层和通信规约.md#窗口和代理执行) |
 | Cloud Backend | 正式数据、角色/归属、检查结算、Cookie 当前处理、批次 JSON 与冲突控制；提供方正式定义 Cloud API/Schema/枚举/错误码 |
 | Cloud web | 唯一 Vue 业务源码；两端共用页面，按原型和公共规范实现；Desktop 场景按当前 Cloud 许可调用本机能力并回报结果 |
 | Agent | 平台/浏览器真实读取和写入、平台域隔离、创建结果核实；提供方定义 Local API，不保存批次业务库 |
 | Desktop | DTO/受控命令与 Agent 通信、运行环境；不复制 Vue 页面、平台识别规则或 Cloud 业务状态机 |
 
 每阶段先确定受影响的提供方契约，再同步直接消费者和契约锁，最后验证该组合。具体路径见 §2、§4；仅变更实际受影响的契约，不为未改动能力提升版本。未上线模块允许协调切换破坏性接口，不保留长期转发或双写。
+
+同一用户、同平台 UID 跨窗口保存的变更由 Cloud 更新唯一约束、读取投影和契约，共用页面按窗口显示结果。Agent 仍只回报目标窗口实际读到的身份，此项调整沿用原本机接口。
 
 ### 7.3 三条核心链路
 

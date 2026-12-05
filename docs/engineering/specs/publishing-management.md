@@ -4,7 +4,7 @@
 
 **本设计待实施。** 用户流程和操作规则见 [PRD 第六章](../../product/prd/详细文档/第六章_发布管理.md)，页面走查见[发布批次场景](https://github.com/piqiu96/wt-media-cloud/blob/main/web/example/README.md#发布批次)。本文定义职责、并发和故障处理建议；数据库迁移与接口契约由提供方维护。
 
-依赖：[系统架构](../architecture/社媒运营平台工程架构与分层设计_V1.md)、[社媒账号](social-accounts.md)、[窗口归属与本机代理执行（ADR-0027）](../../decisions/0027-operating-resource-data-and-local-execution.md#decision)、[内容生产](内容生产设计.md#35-composite_output)、[认证 ADR-0022](../../decisions/0022-session-only-auth-and-agent-token.md)、[契约映射](../../contracts/contract-map.md)。
+依赖：[系统架构](../architecture/社媒运营平台工程架构与分层设计_V1.md)、[社媒账号](social-accounts.md)、[窗口和代理执行](../architecture/社媒运营平台模块分界分层和通信规约.md#窗口和代理执行)、[内容生产](内容生产设计.md#35-composite_output)、[用户会话与 Agent Token](../architecture/社媒运营平台模块分界分层和通信规约.md#191-用户会话与-agent-token)、[契约映射](../../contracts/contract-map.md)。
 
 ## 1. 总体架构
 
@@ -121,7 +121,7 @@ sequenceDiagram
 | `Publisher` | `platforms/publish.py` 用 Protocol 约定 `publish(payload, control, *, method=PublishMethod.BROWSER)`；消费固定内容、本地路径与预期 UID，返回本次回执。控制含停止检查、准备完成通知与提交前许可；公共入口不接收 Page、Token 或数据库模型 |
 | `BaiduPublisher` / `BrowserPublisher` | 同放 `platforms/baidu/publisher.py`。前者选择实现，组织两次身份核对、准备、提交许可与一次提交；后者封装当前页面、选择器、填写、平台检查与回执。基础 API 仍通过 clients，公共会话经 services/browser；一期只支持 browser，不创建 API 投稿占位或浏览器子目录 |
 
-目录和依赖边界见 [ADR-0034](../../decisions/0034-agent-platform-capabilities-and-publish-boundary.md)。首次实读 UID 成功后，准备完成回调才允许持久化 prepared 并报告 ready；上传后再次核实 UID，提交前回调记录屏障且取得新鲜许可后才可提交。业务入口通过参数固定 browser，暂不增加用户选择页面、Cloud 字段或外部契约。
+目录和依赖边界见 [Agent 本仓架构](https://github.com/piqiu96/wt-media-agent/blob/main/AGENT-INDEX.md#4-本仓架构)。首次实读 UID 成功后，准备完成回调才允许持久化 prepared 并报告 ready；上传后再次核实 UID，提交前回调记录屏障且取得新鲜许可后才可提交。业务入口通过参数固定 browser，暂不增加用户选择页面、Cloud 字段或外部契约。
 
 使用现有 bootstrap 显式装配，通过简单平台映射选择 Publisher；不引入动态插件、全局单例注册系统或通用工作流引擎。页面操作直接使用 Playwright API，不再包装一套同名浏览器操作接口。首版可使用同步 API 对接现有同步执行器，同一会话的 Playwright 调用留在同一执行线程；心跳线程只传递停止信号，不操作页面。
 
@@ -210,8 +210,6 @@ flowchart TD
 
 快速发布的业务底图可来自当前成片的真实缩略图，或图片库中允许作底图的图片。`POST /cover/render` 用 `background_output_id` 或 `background_image_asset_id` 二选一表达业务底图；Cloud分别通过 production Service 或图片 Service 取得已鉴权的实际文件，不接受任意底图文件ID。固定图片和纯色模板使用其发布快照中的背景，不接受额外业务底图。成品快照记录成片/图片、实际文件、短标题、发布模板及修订和渲染版本。
 
-2026-11-22原账号编辑器实测：百度横版16:9、竖版3:4，单张不超过5MiB。快速发布逐规格准备，模板列表只允许匹配画布；现成图也检查实际尺寸，不依赖平台裁切。`cover_file_id/cover_render`保存横版，`portrait_cover_file_id/portrait_cover_render`保存竖版，两个引用分别冻结、鉴权及保护删除。执行输入、短期文件授权和准备证据分别带两张图的摘要；Agent仅向对应控件上传，不复用横版充当竖版。作品列表继续使用横版封面。既有历史任务不自动补图，旧结果仍可只读核验；新建、编辑和新执行必须收齐两张有效图片。
-
 `GET /cover/{id}` 只读取当前用户有权访问的真实正式模板成品及其快照，供续编恢复；不重新生成、不要求原模板仍启用。任务内容中的 `cover_render` 固定本次短标题、模板/发布修订、业务底图和输入摘要，创建/编辑时与实际成品来源核对；模板成品缺少该依据、输入不符或预览样例均拒绝。封面短标题与发布正文分别保存，正文变化不隐式改写短标题或重绘封面。没有模板的现成图片不要求生成记录。
 
 随机底图按当前类目、再通用范围选择启用且用途匹配的图片；最终选定的 ID 固定保存，不随查看重选，不实时生成底图或提取关键帧。模板标签仅用于推荐，可用性按实际输出要求判断；图片停用不参与新渲染。
@@ -221,6 +219,12 @@ flowchart TD
 模板渲染复用编辑器定义的画布、图层、字体、描边和行距参数。唯一动态主标题绑定业务短标题，隐藏仍计入数量；先换行再在允许范围缩字，仍溢出则报错，不截断标题或拉伸其他比例。样例预览标记为预览文件，不能代替实际标题的正式封面。
 
 输入变化只使相关封面失效，正文等无关变化不重绘；预览、采用和导出指向同一实际成品。已确认文件及模板快照不因模板后续更新／停用而失效，再次生成才读取当前可用配置。
+
+#### 百度逐规格封面
+
+2026-11-22 原账号编辑器核实的规格为横版 16:9、竖版 3:4，单张不超过 5 MiB。新建、编辑和执行前逐张解码校验尺寸与大小。模板画布须匹配对应规格，现成图也须实测，禁止拉伸、自动裁切或跨比例代用。`cover_file_id/cover_render` 保存横版，`portrait_cover_file_id/portrait_cover_render` 保存竖版；Cloud 分别冻结文件、来源与摘要，校验权限并保护引用。两份执行输入各有短期授权和准备证据，Agent 下载校验后分别上传到匹配的控件。作品封面沿用横版。
+
+Cloud `contracts/cloud-agent-api/v1/publications.openapi.yaml` 于修订 `2026.11.22.2` 引入独立竖图授权和回报证据。按已验证的四仓组合部署。新 Agent 拒绝低于该版本的 Cloud。旧任务与作品仍可只读查看，旧 attempt 可按原证据核实；缺竖图的待执行任务须重新准备并确认，两张有效图片齐全后才可执行。
 
 ### 2.5 资源查询与推荐
 
@@ -359,13 +363,17 @@ UNIQUE (platform, executing_account_uid)
 
 同 UID 多窗口仍不能并行；跨平台共用同一个浏览器 Profile 的任务，还须按 2.2 和 4.2 串行领取。取消保留成片占用，只有安全放弃才释放；不能因为一次历史检查结果允许重试或释放。
 
+#### 投稿回执与公开作品
+
 作品公开后由 Cloud `work` 模块保存正式作品事实，并在原发布任务关联 `work_id`；同平台作品 ID唯一，重复核实复用，账号或成片不符则拒绝覆盖。作品管理菜单与发布管理平级，子菜单作品列表，共用Vue归 `web/src/modules/work/`，业务路由 `/work`。只读列表与详情遵循[作品管理产品规则](../../product/prd/详细文档/第七章_作品管理.md)，不额外提供作品新建或结果日志系统。
 
 `internal/modules/work/{model,repository,service}` 分别保存作品模型、SQL及权限／事实校验，模块Handler只处理HTTP协议；发布Service调用作品Service，在同一事务内完成原任务修订、原attempt核对、作品去重关联和审计。Repository不得调用其他模块Service。作品记录保留平台、真实作品 ID、公开链接、平台UID、账号／用户／团队／类目、来源任务／尝试／成片、标题、封面、视频摘要、平台实际发布时间及首次核实时间。原attempt输入、原结果与摘要不改写。
 
 新增 `GET /api/v1/work`（权限、查询、筛选与分页）、`GET /api/v1/work/:id`（只读详情）、`GET /api/v1/work/summary`（同权限下去重总数与今日数量）。所有实体名为单数；汇总按Asia/Shanghai下平台实际发布时间计算，不按入库或首次核实时间计算。共享页面从作品跳转原发布任务，并从已发布任务打开关联作品。
 
-现有原始执行结果中的 `platform_work_id` 字段曾承载投稿回执；该不可变报文及摘要保留。正式任务字段按真实语义分为投稿 ID和公开作品 ID，保留已发生的外部投稿身份，不增加兼容双读或补造公开作品。人工核实/补录以原attempt、任务revision和原账号为条件；published要求明确的公开及内容匹配证据、真实作品身份和实际发布时间，reviewing只登记指定回执。链接校验只检查身份绑定，不能替代公开证据。
+Cloud 迁移 `20261121_112_public_work.sql` 将正式任务旧列 `platform_work_id` 改名为 `platform_submission_id`、旧 `work_url` 改名为 `target_url`；新建的 `platform_work_id`、`work_url` 和 `work_id` 专供公开作品。Cloud 先发布 Schema 和提供方契约，共用 Vue 与 Agent 同步消费新语义，没有兼容双读。原 attempt 报文内同名的 `platform_work_id` 始终按投稿回执解释，保留原字节、摘要与防重依据。
+
+自动核验、人工核实及补录只追加原账号、原稿件的后续结论，不重写原结果、不重新投稿。`published` 需要匹配的内容、真实作品身份、可信公开链接和平台实际发布时间；`reviewing` 只登记受理回执。链接格式合法不足以确认公开，成功统计复用同一条去重作品记录。
 
 ### 3.5 执行尝试：`publication_attempt`
 
@@ -397,6 +405,8 @@ UNIQUE (platform, executing_account_uid)
 发布域使用一份持久的实际Profile使用记录，以BitBrowser主账号与实际Profile ID唯一标识环境，持有人只允许原发布attempt或原任务的核验代次。它是资源排他记录，不是新任务、租约或调度引擎，没有到时自动释放。发布领取与原稿核验领取在同一数据库准入边界争用它；冲突先等待，不生成空attempt。正常发布继续沿既有UID及成片唯一约束。
 
 核验领取沿原请求键找回同一原任务/attempt/代次。Agent必须在发前持久键、收到后持久原代和输入、可能开窗前持久屏障，保存关闭证据和原结算包到确认。应答丢失且原代尚未持久化时，原键仅结算或保存取消围栏，防止迟到原请求产生孤儿；不返回新快照或许可，已结算键不重开。正常观察继续受任务修订和原身份围栏约束；即使观察已过期，原执行方仍可仅结算已证实未开窗或已安全关闭的原核验占位，不更新旧观察、任务结果或作品。释放必须匹配原持有人及当前占位；不能释放后继执行。会话失效时仅安全收尾走既有ReportSafe认证，不扩大新工作或作品更新权限。
+
+领取事务按父批次、实际 Profile、task、attempt 的顺序加锁，并重新核对预读的持有人身份。数据库竞争重试仅重做事务，禁止重放开窗或投稿。正常观察和作品更新要求 Strict 凭据。原持有人的 ReportSafe 凭据或当前同一 owner 的 Strict 凭据可用于原占位安全结算；现场证据矛盾时拒绝结算并保留占位。
 
 ### 3.6 图片库与封面模板
 
@@ -551,7 +561,7 @@ Agent 在原 Profile 无在途冲突时优先读取本机加密 SQLite 中经原
 
 #### 批次并发的本机边界
 
-协调升级及恢复取舍见[ADR-0037](../../decisions/0037-publication-admission-and-profile-settlement.md)。切换必须封旧领取并证明旧Agent/核验退出及实际Profile安全关闭；旧代次或24小时截止不是关闭证据，无法证明的Profile保持阻断。
+协调升级时必须封旧领取并证明旧 Agent/核验退出及实际 Profile 安全关闭。旧代次或 24 小时截止均不能证明关闭；无法证明的 Profile 保持阻断。旧协议只允许原尝试安全收尾。回退前须结算新协议的占位，再启动旧执行器。席位与占位结算见[自动执行席位与实际 Profile 使用](#自动执行席位与实际-profile-使用)。
 
 Cloud部署配置与Agent本机配置分别提供自动并行和保留窗口上界，按两端较小的有效能力准入。108先以自动5、保留窗口10作为受控验证初值，实测后调整；这不是要求运营填写的新参数或真实5个Profile已验证的承诺。批次的并发数N仍是每组上限，可用独立Profile少于N就直接形成较小组，不为凑满等待。
 

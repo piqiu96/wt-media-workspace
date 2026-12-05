@@ -280,7 +280,7 @@ M1-R8 无 Mock 三端端到端人工验收
 |---|---|
 | 状态 | `DONE`（原 M2-A/B/C/E 于 2026-09-14 人工验收；本次扩展独立验收） |
 | 已完成基线 | 用户/会话、Desktop 环境、浏览器窗口与代理；不以旧账号页面约束新设计 |
-| 当前扩展 | 2026-10-30 用户批准 M2-D 社媒账号整体重构，按最终原型、PRD 和 ADR-0030 推进 |
+| 当前扩展 | 2026-10-30 用户批准 M2-D 社媒账号整体重构，按最终原型、PRD 和 [社媒账号整体落地方案](../docs/engineering/specs/social-accounts.md#7-整体落地方案) 推进 |
 | 闭环 | [M2-D1～D3](milestones/M2-account-runtime.md#m2-d-社媒账号重构) |
 | Active CHG | None；M2-D 实现与浮层视觉自检已完成，仍为 VERIFYING，等待人工整体签收。 |
 
@@ -302,7 +302,7 @@ M1-R8 无 Mock 三端端到端人工验收
 | 依赖 | M2 `DONE`；按阶段解决接口、权限、周期与状态口径。 |
 | 规划状态 | A～E 与八个 CHG 草案已拆分；M3-B～E 由 CHG-20260916-052 承载并已实施，由 Cloud Scheduler + Cloud Crawler 承担，不创建 Agent 任务。 |
 | 闭环 | `delivery/milestones/M3-content-discovery-v2.md` |
-| 产品/决策 | `docs/product/prd/详细文档/第四章_内容挖掘.md`；ADR-0013（第 3、7 条已于 2026-09-23 增补）、ADR-0014（团队级隔离已确认）、ADR-0015（Cloud-owned 执行） |
+| 产品/决策 | `docs/product/prd/详细文档/第四章_内容挖掘.md`；[Cloud 内容发现](../docs/engineering/architecture/社媒运营平台模块分界分层和通信规约.md#cloud-owned-内部执行) |
 | Active CHG | None（M3 已关闭，active 名额为空） |
 | Evidence | Cloud `docs/superpowers/handoffs/`（2026-09-18、2026-09-21、2026-09-22）与 CHG-052 `checkpoint.md`/`evidence/`；关键词链路经真实凭据取得 `status=success`；E3 验收矩阵见 CHG-052 `evidence/m3-e3-acceptance-20260923/`（含 `14-verdict.md` 与 `15-`～`17-` 补验）。C2/E2 无真实外部证据。 |
 | 完成日期 | 2026-09-23（用户签收；记录见里程碑第 2.2 节） |
@@ -334,7 +334,7 @@ A、B、C1、D、E1 已实施并有真实证据；C2、E2 已于 2026-09-23 暂�
 
 明确不做：视频下载/存储/校验、剪辑、AI 评分、自动生产/发布/互动/数据分析、其他渠道真实采集、工作流引擎、可视化调度器、任意脚本执行、crawl_result、完整历史原始 JSON。
 
-自动转素材为 M3 范围内正式能力（2026-09-23 用户确认，见 ADR-0013 第 3 条），按 `auto_material` / `material_rule` / 阈值规则生效，不再列入“明确不做”。
+自动转素材为 M3 范围内正式能力（2026-09-23 用户确认，见 PRD 第四章 §4.4），按 `auto_material` / `material_rule` / 阈值规则生效，不再列入“明确不做”。
 
 退出条件：
 
@@ -343,7 +343,7 @@ A、B、C1、D、E1 已实施并有真实证据；C2、E2 已于 2026-09-23 暂�
 - 策略只定义规则，Cloud Scheduler 负责触发，Cloud Crawler 负责外部执行；同周期防重、同策略串行及重启恢复通过。
 - source_content 三态、crawl_task 五态（含 `partial_success`）与部分失败口径均明确，统计/错误和业务事实一致。
 - 全局唯一、权限隔离、忽略保护、人工转换事务与素材来源可追踪同时成立。
-- 仅预留渠道/策略扩展抽象；独立的只读运行视图本期不做（2026-09-23 裁定移出交付要求，不因此改变 ADR-0013 第 8 条对编排/拖拽/条件分支/任意脚本的禁止性约束）。
+- 仅预留渠道/策略扩展抽象；独立的只读运行视图本期不做（2026-09-23 裁定移出交付要求，不因此改变 PRD 第四章对编排/拖拽/条件分支/任意脚本的禁止性约束）。
 - Cloud Web/Desktop、受控故障、M2 回归及用户最终验收通过后才标 M3 DONE。**（2026-09-23 已满足：四项均有证据，用户同日签收。）**
 
 ### M4：Cloud 内容生产闭环
@@ -354,7 +354,7 @@ A、B、C1、D、E1 已实施并有真实证据；C2、E2 已于 2026-09-23 暂�
 | 目标 | 打通素材库、我的素材、人工创建合成任务、Cloud Worker 生成成片和下载的完整闭环。 |
 | 依赖 | M3 `DONE` |
 | 闭环 | `delivery/milestones/M4-content-production.md` |
-| 产品/决策 | 第五章素材生产；ADR-0017、ADR-0021；M4-M5 Cloud 内容生产工程设计 |
+| 产品/决策 | 第五章素材生产；[模板、策略与执行代码](../docs/engineering/specs/内容生产设计.md#33-compose_template-与-compose_strategy)；M4-M5 Cloud 内容生产工程设计 |
 | Active CHG | None（M4 全部 CHG 已归档，含 CHG-20261015-098） |
 | Evidence | M4-A 原功能证据见 `delivery/completed/CHG-20260924-061/evidence/`，用户签收见 `delivery/reports/2026-10-12-m4-a-signoff.md`；M4-C4 真实 FFmpeg 与 Garage 验证见 `delivery/completed/CHG-20261012-080/evidence/T-06.md`；M4-H2 统一走查与签收见 `delivery/completed/CHG-20261015-098/evidence/2026-10-27-m4-h2-m5-ac13-third-round-checklist.md` |
 | 完成日期 | 2026-10-28 |
@@ -426,7 +426,7 @@ M4-C8 真实视频、对象存储、故障恢复和 UI 综合验收
 | 目标 | 在 M4 已验证的 Cloud 合成底座上，由 `compose_strategy` 定时自动创建任务，并完成批量、并发、超时、重试和恢复。 |
 | 依赖 | M4 机器闭环已验证；M4-H2 人工走查暂缓，与 M5 最后统一签收（2026-10-14 用户确认） |
 | 闭环 | `delivery/milestones/M5-automatic-production.md` |
-| 产品/决策 | 第五章素材生产；ADR-0017；M4-M5 Cloud 内容生产工程设计 |
+| 产品/决策 | 第五章素材生产；M4-M5 Cloud 内容生产工程设计 |
 | Active CHG | None（CHG-20261015-098 已归档） |
 | Evidence | M5-C1～C6（含 C2a）机器证据见已归档 CHG091～097；M5-F 见 `delivery/completed/CHG-20261026-105/`；C7 真实时间全链与 M5-AC-13 签收见 `delivery/completed/CHG-20261015-098/`。 |
 | 完成日期 | 2026-10-28 |
@@ -585,7 +585,7 @@ M10 跨端交付：Agent 正式打包、FFmpeg/FFprobe 镜像、Sidecar 生命�
 
 ### 内容生产原型落地增量（2026-11-05）
 
-原 M4／M5 签收保留；当前 PRD 与 ADR-0031 确认的新产品能力依次由 CHG-20261105-115 → 116 → 117 → 118 实施，闭环见 M4-K／L／M／N、M5-G。用户已授权连续推进并于次日人工走查；各项未通过实际验收前不升级整体完成状态，不用旧证据覆盖本次新增能力。
+原 M4／M5 签收保留；当前 PRD 第五章确认的新产品能力依次由 CHG-20261105-115 → 116 → 117 → 118 实施，闭环见 M4-K／L／M／N、M5-G。用户已授权连续推进并于次日人工走查；各项未通过实际验收前不升级整体完成状态，不用旧证据覆盖本次新增能力。
 
 ## 4. CHG 粒度
 

@@ -2,7 +2,7 @@
 
 本文件是 M2-A～E 唯一业务闭环基线。Product 定义产品规则，Engineering 和 Decisions 定义跨端实现原则，AI Spec 和 Reports 只作为分析材料，CHG 只实现本文件中的一个闭环或更小纵向切片。
 
-> 状态：`DONE`（2026-09-14 用户综合人工走查确认通过）。M2-A、M2-B、M2-C、M2-E 均为 `DONE`；原 M2-D 未计入当时完成门槛。2026-10-30 按用户批准恢复为社媒账号整体重构，状态 `VERIFYING`（108～110实现与自检完成，等待人工整体走查），以本文件 M2-D1～D3 和 ADR-0030 为唯一当前范围；不重新打开已验收的窗口、代理与身份闭环。
+> 状态：`DONE`（2026-09-14 用户综合人工走查确认通过）。M2-A、M2-B、M2-C、M2-E 均为 `DONE`；原 M2-D 未计入当时完成门槛。2026-10-30 按用户批准恢复为社媒账号整体重构，状态 `VERIFYING`（108～110实现与自检完成，等待人工整体走查），以本文件 M2-D1～D3 和 [社媒账号整体落地方案](../../docs/engineering/specs/social-accounts.md#7-整体落地方案) 为唯一当前范围；不重新打开已验收的窗口、代理与身份闭环。
 
 ## 1. Milestone目标
 
@@ -529,11 +529,11 @@ M2只有在全部追踪项和真实Evidence通过，并由用户完成人工整�
 - Agent SQLite 保存 checkpoint 与 result outbox；最终结果必须先写入本地 outbox，再调用 Cloud 上报。重启或网络恢复后先补报，不重跑已完成工作。迟到结果仅在没有新 attempt 时收敛；新 attempt 已启动时旧结果返回 `STALE_ATTEMPT`。
 - 右上角展示头像和昵称，点击后有“个人信息”“退出”。个人信息页展示个人资料、比特浏览器主账号绑定状态、当前电脑的操作系统与 CPU 架构、Agent 状态与版本，以及重装应用后不变的本机展示用设备 ID；此 ID 不参与认证或任务归属，不提供设备绑定、换绑或解绑入口；退出结束当前会话并返回登录页。昵称默认用户名且可修改；头像默认系统头像并可从系统头像中选择。
 - 完成标准：两个 Web 会话并存；Web 与 Desktop 会话并存；第二台 Desktop 登录取消零写入、确认替换后旧 Desktop 收到 `AUTH_DESKTOP_REPLACED`，旧 Desktop 的 sidecar 仍上报已领取任务；Agent 只能调用受限 Agent API；BitBrowser 首绑、临时不一致、正式重绑、切回旧主账号与跨 UID 隔离有真实读数；统一 Preflight 与 Task 超时/outbox 恢复闭环；真实 Cloud、Desktop、Agent、BitBrowser 走查通过。
-- 实施记录：[CHG-20261023-101](../completed/CHG-20261023-101/change.md)。产品规则见第三章 PRD §3.2.4、§3.2.7、§3.4.3、§3.4.4；技术取舍见 [ADR-0022](../../docs/decisions/0022-session-only-auth-and-agent-token.md)。
+- 实施记录：[CHG-20261023-101](../completed/CHG-20261023-101/change.md)。产品规则见第三章 PRD §3.2.4、§3.2.7、§3.4.3、§3.4.4；技术取舍见 [用户会话与 Agent Token](../../docs/engineering/architecture/社媒运营平台模块分界分层和通信规约.md#191-用户会话与-agent-token)。
 
 ### M2-F 后续入口例外（2026-10-26）
 
-上文 M2-A 的“高级运营、管理员不能登录 Desktop”是原验收口径。M3–M5 后续产品裁定允许这两种角色登录 Desktop 并使用**共用 Cloud 业务页面**，见 [ADR-0023](../../docs/decisions/0023-m3-m5-team-resources-and-production-operator.md) 与 [M3-F](M3-content-discovery-v2.md#m3-f-public-content-scope)。本机浏览器操作的角色准入和当前用户身份边界不随 Cloud 页面开放；实现与复验由 CHG-20261026-102 承载，不改写原 M2 验收证据。
+上文 M2-A 的“高级运营、管理员不能登录 Desktop”是原验收口径。M3–M5 后续产品裁定允许这两种角色登录 Desktop 并使用**共用 Cloud 业务页面**，见 [身份与权限](../../docs/product/prd/详细文档/第三章_用户与账号管理.md#32-用户管理) 与 [M3-F](M3-content-discovery-v2.md#m3-f-public-content-scope)。本机浏览器操作的角色准入和当前用户身份边界不随 Cloud 页面开放；实现与复验由 CHG-20261026-102 承载，不改写原 M2 验收证据。
 
 ### M2-G 起飞品牌、登录页与桌面图标
 
