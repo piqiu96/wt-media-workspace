@@ -9,6 +9,8 @@
   - `delivery/MASTER_IMPLEMENTATION_PLAN.md` 旧 M4“本地 Agent 合成”和旧 M5“Cloud Agent 自动生产”路线。
 - Does not supersede: Agent 对 BitBrowser、Profile、Cookie、浏览器自动化、发布、互动以及运营电脑本地文件落地的边界。
 
+当前功能准入范围见[产品索引](../product/README.md)。互动管理与独立数据统计已退出当前交付，早期职责描述只用于说明本决策当时的边界。
+
 ## Context
 
 旧 M4-M5 设计把视频生产拆为两套执行路径：运营电脑由 Local Agent + FFmpeg 合成，自动生产由 Cloud Agent + FFmpeg 合成。产品侧同时存在 `compose_pool_item`、通用 `task`、`production_rule`、`composite_output_pool` 和 `composite_output_claim` 等额外对象。
