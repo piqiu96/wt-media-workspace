@@ -311,7 +311,7 @@ Release 与开发交付分离：
 - 生产部署按真实部署流程执行，制品校验、Cloud 部署、客户端安装和真实业务验收分别记录。
 - 不从 CHG 或 Merge-CHG 工作区直接发布；不把 RC 包改名为正式包。
 
-当前发布实现依据实际代码：scripts/release/submit_tag.py、manifest.py、publish.sh、submit_component_tag.py、.github/workflows/release.yml、docs/devops/服务部署.md。当前 submit_tag.py 在 stable --push 时从 main HEAD 创建 release/<tag> 并创建产品 Tag；release.yml 由 Tag 触发。候选阶段与 Tag 冻结的拆分需要后续实现调整，不能只改文档宣称已具备。
+当前发布实现见 [Workspace 发布工具](../../../scripts/release/README.md)及其 `submit_tag.py`、`manifest.py`、`publish.sh`、`submit_component_tag.py` 与 `.github/workflows/release.yml`。当前 submit_tag.py 在 stable --push 时从 main HEAD 创建 release/<tag> 并创建产品 Tag；release.yml 由 Tag 触发。候选阶段与 Tag 冻结的拆分需要后续实现调整，不能只改文档宣称已具备。
 
 ## 14. 执行安全与恢复边界
 

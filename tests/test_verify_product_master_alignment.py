@@ -582,25 +582,27 @@ class ProductMasterAlignmentTests(unittest.TestCase):
                     [f"active CHG status must be IMPLEMENTING or VERIFYING, got {status!r}"],
                 )
 
-    def test_contract_governance_requires_mixed_state_and_active_task_schema(
-        self,
-    ) -> None:
-        human = (ROOT / "docs" / "contracts" / "contract-map.md").read_text(
-            encoding="utf-8"
-        )
-        machine = (ROOT / "config" / "contract-map.yaml").read_text(encoding="utf-8")
+    def test_contract_governance_uses_config_independently_of_markdown_wording(self):
+        root = Path(self.tmp.name)
+        (root / "docs/contracts").mkdir(parents=True)
+        (root / "docs/contracts/contract-map.md").write_text(
+            "提供方维护正式定义。通用任务结构已随旧接口退役。", encoding="utf-8")
+        (root / "config").mkdir()
+        config = root / "config/contract-map.yaml"
+        original = (ROOT / "config/contract-map.yaml").read_text(encoding="utf-8")
+        config.write_text(original + "\n# History:  task_schemas: retired\n", encoding="utf-8")
+        self.assertEqual(self.module.validate_contract_state(root), [])
 
-        self.assertIn("Current state is mixed.", human)
-        errors = self.module.validate_contract_texts(
-            human.replace("Current state is mixed.", "All contracts are active."),
-            machine,
-        )
+        for replacement in ("", "formal_definitions_active: false", 'formal_definitions_active: "true"'):
+            with self.subTest(replacement=replacement):
+                config.write_text(original.replace("formal_definitions_active: true", replacement),
+                                  encoding="utf-8")
+                self.assertEqual(self.module.validate_contract_state(root),
+                                 ["formal_definitions_active must be true"])
 
-        self.assertEqual(
-            sorted(errors),
-            sorted(["mixed contract state missing 'Current state is mixed.'"]),
-            errors,
-        )
+        config.write_text(original + "\n  task_schemas:\n    state: active\n", encoding="utf-8")
+        self.assertEqual(self.module.validate_contract_state(root),
+                         ["task_schemas machine state must be retired"])
 
 
 if __name__ == "__main__":

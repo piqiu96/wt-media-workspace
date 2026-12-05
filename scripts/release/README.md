@@ -60,18 +60,20 @@ https://github.com/piqiu96/wt-media-desktop/compare/v0.1.0-rc.8...v0.1.0-rc.9
 
 清单 `desktop-downloads.json` 由 CI 在构建期自动生成：正式版（`channel: stable`）的 `release.yml` 在 vite 产出 `web/dist-cloud` 之后、打入 Cloud 包之前，按产品 Tag 生成清单覆盖 `web/dist-cloud/desktop-downloads.json`，随后随 Cloud 包部署到 `current/web/` 生效。RC/预览构建不执行该步骤，预览包保留仓库初始清单。清单仅保存公开 GitHub Release 的 URL，访客下载时直接前往 GitHub；不会下载安装包到 Cloud 服务器。
 
-部署顺序约束：CI 在资产校验通过后自动公开发布正式版 Release，正常流程中部署总在 CI 之后；若人工干预过 Release 状态（如重新转草稿），部署前需确认 Release 已公开（`gh release view vX.Y.Z --json isDraft,isPrerelease`）。顺序颠倒时官网下载链接在 Release 公开前指向 404，公开后自愈。每次部署后用 `curl https://<Cloud域名>/desktop-downloads.json` 回读版本号与三项 URL，并在目标用户网络中分别点击验证下载。
+正式版 CI 校验资产后公开 Release。下载返回 404 时，先从实际站点回读 `/desktop-downloads.json`，对比目标产品 Tag 和三项 URL。用 `gh release view "$PRODUCT_TAG" --repo piqiu96/wt-media-workspace --json isDraft,isPrerelease,assets` 核对正式版已公开、资产名与 URL 相符，再从目标用户网络分别验证下载。
+
+该版本的公开 Cloud origin 见 `releases/manifests/<产品Tag>.yaml` 的 `cloud_origin`。`scripts/release/stage_config.py` 将它写入打包用的 Desktop 和 Agent `cloud.base_url`，并更新 Desktop 的 `browser.csp_connect_src`。现场 profile 决定安装布局和健康探针，站点配置决定 HTTPS 入口。部署和回退见 [Cloud 部署手册](https://github.com/piqiu96/wt-media-cloud/blob/main/deploy/DEPLOYMENT.md)。
 
 ### 手动兜底
 
 只更新桌面端而不重新部署 Cloud 包，或回滚后需要钉住指定版本时，在服务器上直接运行生成脚本（单文件、纯标准库、无需 `gh`）：
 
 ```bash
-python3 desktop_downloads.py --tag v0.1.0 \
-  --output /home/www/wt-media-cloud/current/web/desktop-downloads.json
+python3 desktop_downloads.py --tag "${PRODUCT_TAG:?请指定已公开的正式版 Tag}" \
+  --output "${WEB_DIR:?请核实当前实际 Web 目录}/desktop-downloads.json"
 ```
 
-`desktop_downloads.py` 位于 Workspace 仓 `scripts/release/`；目标 Web 目录以 `wtmctl` 实际布局为准（执行前 `readlink -f current` 确认）。写入为临时文件原子替换，Tag 非正式版或目录不存在时不触碰旧清单。
+`desktop_downloads.py` 位于 Workspace 仓 `scripts/release/`。执行前从有效 profile 取得 `deploy.install_root`，用 `readlink -f "$INSTALL_ROOT/current"` 和该目录的 `release-info.json` 确认正在提供服务的版本，再按 Cloud 进程启动日志核对 `WEB_DIR`。脚本原子替换清单，Tag 非正式版或目录不存在时保留旧文件。
 
 ## 正式版
 

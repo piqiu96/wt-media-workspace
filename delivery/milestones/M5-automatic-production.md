@@ -3,7 +3,7 @@
 - Milestone status: `DONE`
 - Completed: 2026-10-28（用户签收 M5-AC-13 与 M4-H2；见 CHG-20261015-098）
 - Product baseline: `docs/product/prd/详细文档/第五章_素材生产.md`
-- Engineering baseline: `docs/engineering/specs/2026-09-24-m4-m5-cloud-content-production.md`
+- Engineering baseline: [内容生产工程设计](../../docs/engineering/specs/内容生产设计.md#42-compose-scheduler-与统一创建服务)
 - Decision: `docs/decisions/0017-m4-m5-cloud-owned-content-production.md`、`docs/decisions/0023-m3-m5-team-resources-and-production-operator.md`（2026-10-26 增量）
 - Dependency: M4 机器闭环已完成；M4-H2 用户走查暂缓，与 M5 最后统一签收
 - Confirmed: 2026-09-24，用户确认自动规则直接归 `compose_strategy`

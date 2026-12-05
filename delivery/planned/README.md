@@ -18,7 +18,7 @@
 3. 批准结论已回写PRD/工程设计与Milestone；107/108技术交付已完成并归档、109已激活IMPLEMENTING。必须以Cloud web/example对应原型为输入，再定版提供方OpenAPI。
 4. 运行代码执行按依赖合入main、CHG预检、单执行器与独立PR规则；用户最终整体验收在107–109技术交付后统一进行。
 
-M4 剩余 CHG 的执行边界见 [M4 §3.1](../milestones/M4-content-production.md#31-剩余-chg-执行边界)，不在此复制。M4-A 签收补记见 [2026-10-12 签收](../reports/2026-10-12-m4-a-signoff.md)。
+M4 剩余 CHG 的执行边界见 [M4 §3.1 实施与验收边界](../milestones/M4-content-production.md#31-实施与验收边界)。M4-A 签收补记见 [2026-10-12 签收](../reports/2026-10-12-m4-a-signoff.md)。
 
 已交付、已归档或已废弃的草案由 Git 保存；本目录只列仍未关闭的记录。
 

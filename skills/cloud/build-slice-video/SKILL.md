@@ -24,7 +24,7 @@ description: 当需要自动从抖音视频建立或补充随机配乐片尾切�
    `reviewed_seconds`原样取候选值，不扩大审核范围。短标题保留原题意，去话题/冗余及路径符号；不是重新编造内容。适用与否都调用 `publish --candidate <candidate.json> --decision <判断.json> --max-clips <本次上限> --report <发布报告>`。不适用时工具只删除该本地候选；继续下一条，不逐条向用户确认。适用时工具裁剪连续完整切片，保留原声，丢弃不足片长的尾段，验证并上传、发布索引。
 6. 每次适用发布后执行 `verify --source <本条源ID> --report <本次验证.json>`，读回本条源的对象并得到最新索引；比较基线的实际新增对象，达到目标后停止。结束前保留最新索引及本轮各新增源的验证报告。不要每次新增都下载全库；不带source的verify用于明确要求的全库审计。`publish.library_count`是**全库总数**，重复源或否定判断不是本轮新增。重跑同源沿用首次名称/参数；恢复已有未完成源应使用原完整审核范围，不能借新参数扩大范围。失败保留本地候选供同一判断重试；不要删除已验证的正式对象来“重试”。
 
-工具命令详情见 Cloud 的 `cmd/slice-video/README.md`。每次使用的数量、片长、编码和存储位置以 Cloud 配置与报告为准；当前默认6秒及 `wt-media/file-ku/随机视频切片/`，不要另建云端 `_tmp/`。
+工具命令见 Cloud 的 `cmd/slice-video/README.md`。从 Cloud `config/media/slice_library.toml` 查片长 `clip_seconds` 和切片库相对前缀 `prefix`，从 `config/storage/object_storage.toml` 查存储桶与存储前缀。按本轮 `publish` 和 `verify` 报告核对实际产物及读回位置，临时文件留在本地运行目录。
 
 ## 完成证据
 

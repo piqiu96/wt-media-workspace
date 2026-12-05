@@ -1,166 +1,128 @@
-"""Skill paths must resolve, not merely be present as strings.
-
-A skill file is read by an agent that then goes looking for the paths it names.
-Asserting that a string appears in `SKILL.md` therefore proves nothing about
-whether the agent will find anything at the other end: the string can survive a
-file move, a rename, or a deletion for months. This module resolves them
-instead, and it is the check that would have caught `agent-platform-adapter-
-change` still pointing at `src/wt_media_agent/platforms` after the platform
-code moved under `clients/`.
-
-What counts as a path here is deliberately narrow, because a skill also quotes
-commands, HTTP routes and prose. A backticked token is treated as a path when
-all of these hold:
-
-- it contains no whitespace (so `GET /api/v1/health` is out),
-- it contains a `/`,
-- it contains none of `<`, `>` or `*` (placeholders and globs name a shape,
-  not a file),
-- it does not start with `/` and contains no `:` (absolute paths and URLs),
-- and its first segment names a real top-level entry of one of the roots below.
-
-That last rule is the honest boundary of this check: it catches a path that
-moved *under a known top-level directory*. A skill that misspells the first
-segment outright (`serc/...`) is not caught here, because "does this look like a
-path at all" and "does this path exist" cannot both be answered by the same
-filesystem lookup.
-"""
+"""Check repository-qualified source references in the selected checkouts."""
 
 from __future__ import annotations
 
+from collections.abc import Iterable, Iterator
+import io
 import re
+import tempfile
 import unittest
+from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 
+from scripts.lib.worktrees import RUNTIME_REPOS, WORKSPACE, repositories
+from scripts.verify import verify_skills
 
 ROOT = Path(__file__).resolve().parents[1]
-EXECUTION_ROOT = ROOT.parent
-
-#: The repository a group's skills are written against. `common` skills are
-#: distributed everywhere but written against the governance repository, which
-#: is also where every skill file actually lives.
-GROUP_ROOTS = {
-    "common": ROOT,
-    "workspace": ROOT,
-    "agent": EXECUTION_ROOT / "wt-media-agent",
-    "cloud": EXECUTION_ROOT / "wt-media-cloud",
-    "desktop": EXECUTION_ROOT / "wt-media-desktop",
-}
-
-BACKTICKED = re.compile(r"`([^`\n]+)`")
+GENERATED = {(WORKSPACE, ".ai"), (WORKSPACE, ".ai/CURRENT_CONTEXT.md"),
+             ("wt-media-agent", ".venv")}
+TOKEN = re.compile(r"(?:(Cloud|Agent|Desktop|Workspace)\s+(?:的\s*)?)?`([^`\s]+)`")
 
 
-def skill_files() -> list[Path]:
-    return sorted((ROOT / "skills").glob("*/*/SKILL.md"))
+def repository_references(skill: Path, known: set[str], available: set[str]) -> Iterator[tuple[int, str, str]]:
+    group = skill.parent.parent.name
+    default = WORKSPACE if group in ("common", "workspace") else f"wt-media-{group}"
+    for lineno, line in enumerate(skill.read_text(encoding="utf-8").splitlines(), 1):
+        for label, token in TOKEN.findall(line):
+            if "/" not in token or any(char in token for char in "<>*?[]:"):
+                continue
+            first, _, rest = token.partition("/")
+            if first in (*RUNTIME_REPOS, WORKSPACE):
+                owner, relative = first, rest
+            else:
+                if not first or first in ("references", "templates"):
+                    continue
+                if not label and first not in known and default in available:
+                    continue
+                owner = f"wt-media-{label.lower()}" if label else default
+                relative = token
+            if (owner, relative.rstrip("/")) not in GENERATED:
+                yield lineno, owner, relative
 
 
-def roots_for(group: str) -> list[Path]:
-    """Where a token may legitimately resolve, most specific first."""
-    roots = [ROOT]
-    group_root = GROUP_ROOTS.get(group)
-    if group_root is not None and group_root not in roots:
-        roots.append(group_root)
-    if EXECUTION_ROOT not in roots:
-        roots.append(EXECUTION_ROOT)
-    return roots
-
-
-def known_first_segments() -> set[str]:
-    """Top-level entry names across every root this check resolves against."""
-    names: set[str] = set()
-    for root in {ROOT, EXECUTION_ROOT, *GROUP_ROOTS.values()}:
-        if root.is_dir():
-            names.update(entry.name for entry in root.iterdir())
-    return names
-
-
-def path_tokens(text: str, known: set[str]) -> list[str]:
-    tokens: list[str] = []
-    for raw in BACKTICKED.findall(text):
-        token = raw.strip()
-        if any(character.isspace() for character in token):
-            continue
-        if "/" not in token or token.startswith("/") or ":" in token:
-            continue
-        if any(character in token for character in "<>*"):
-            continue
-        if token.split("/", 1)[0] not in known:
-            continue
-        tokens.append(token)
-    return tokens
-
-
-def unresolved(token: str, group: str) -> str | None:
-    """The token if nothing is there, else `None`."""
-    for root in roots_for(group):
-        if (root / token).exists():
-            return None
-    return token
+def inspect_paths(skills: Iterable[Path], paths: dict[str, Path]) -> tuple[int, list[str], set[str]]:
+    checked = 0
+    missing = []
+    unavailable = set()
+    available = {owner for owner, root in paths.items() if root.is_dir()}
+    known = {entry.name for owner in available for entry in paths[owner].iterdir()}
+    for skill in skills:
+        for line, owner, relative in repository_references(skill, known, available):
+            if owner not in available:
+                unavailable.add(owner)
+                continue
+            checked += 1
+            if not (paths[owner] / relative).exists():
+                missing.append(f"{skill}:{line}: {owner}/{relative}")
+    return checked, missing, unavailable
 
 
 class SkillPathsResolveTests(unittest.TestCase):
-    @classmethod
-    def setUpClass(cls) -> None:
-        cls.known = known_first_segments()
-        cls.skills = skill_files()
-        missing = sorted(
-            root.name for root in GROUP_ROOTS.values() if not root.is_dir()
-        )
-        if missing:
-            raise unittest.SkipTest(
-                "runtime sibling repositories are not present in this checkout: "
-                + ", ".join(missing)
-            )
-        cls.tokens = {
-            path: path_tokens(path.read_text(encoding="utf-8"), cls.known)
-            for path in cls.skills
-        }
-
-    def test_the_denominator_is_worth_reporting(self) -> None:
-        """Guard against a vacuous pass: say how many tokens were even looked at.
-
-        A path check whose extraction rules silently match nothing reports
-        success forever. The floor is set well below today's count so that
-        ordinary skill edits do not trip it.
-        """
-        found = sum(len(tokens) for tokens in self.tokens.values())
-
-        self.assertGreaterEqual(len(self.skills), 8)
-        self.assertGreaterEqual(
-            found,
-            20,
-            f"only {found} path-like tokens found across {len(self.skills)} skills; "
-            "the extraction rules are probably not matching",
-        )
-
-    def test_every_skill_path_resolves(self) -> None:
-        missing: list[str] = []
-        for path, tokens in self.tokens.items():
-            group = path.parent.parent.name
-            for token in tokens:
-                if unresolved(token, group) is not None:
-                    missing.append(f"{path.relative_to(ROOT)}: {token}")
-
+    def test_repository_references(self):
+        paths = repositories(ROOT)
+        skills = sorted((ROOT / "skills").glob("*/*/SKILL.md"))
+        checked, missing, unavailable = inspect_paths(skills, paths)
+        self.assertGreaterEqual(len(skills), 8)
+        for owner in sorted(unavailable):
+            with self.subTest(owner=owner):
+                self.skipTest(f"unverified Skill dependencies: checkout unavailable: {owner}")
+        self.assertGreaterEqual(checked, 1 if unavailable else 20)
         self.assertEqual(missing, [])
 
-    def test_the_check_reports_a_path_that_is_not_there(self) -> None:
-        """Positive control for the resolution step itself.
+    def test_nonadjacent_mapping_wrong_owner_and_partial_checkout(self):
+        with tempfile.TemporaryDirectory() as directory:
+            base = Path(directory).resolve()
+            workspace = base / "governance"
+            cloud = base / "providers" / "cloud"
+            (workspace / "config").mkdir(parents=True)
+            (cloud / "config").mkdir(parents=True)
+            (workspace / "config/repository-map.yaml").write_text(
+                "repositories:\n  workspace:\n    path: .\n  cloud:\n    path: ../providers/cloud\n"
+                "  agent:\n    path: ../absent\n", encoding="utf-8")
+            skill = workspace / "skills/common/test/SKILL.md"
+            skill.parent.mkdir(parents=True)
+            skill.write_text("Cloud `config/shared.toml`\n`wt-media-agent/src/engine.py`\n"
+                             "`config/<name>.toml` and `config/*.md`\n", encoding="utf-8")
+            agent_skill = workspace / "skills/agent/local/SKILL.md"
+            agent_skill.parent.mkdir(parents=True)
+            agent_skill.write_text("`src/agent/platform.py`\n", encoding="utf-8")
+            (workspace / "config/shared.toml").touch()
+            paths = repositories(workspace)
+            self.assertEqual(paths["wt-media-cloud"], cloud)
+            self.assertEqual(inspect_paths([agent_skill], paths), (0, [], {"wt-media-agent"}))
+            self.assertEqual(inspect_paths([skill], paths),
+                             (1, [f"{skill}:1: wt-media-cloud/config/shared.toml"], {"wt-media-agent"}))
+            (cloud / "config/shared.toml").touch()
+            self.assertEqual(inspect_paths([skill], paths), (1, [], {"wt-media-agent"}))
 
-        Without this, `test_every_skill_path_resolves` passing is also what a
-        broken `unresolved()` would produce.
-        """
-        known = self.known
-        self.assertIn("skills", known)
-        real = "skills/__definitely-not-here__/x"
-        text = f"See `{real}` for details."
-
-        self.assertEqual(path_tokens(text, known), [real])
-        self.assertEqual(unresolved(real, "workspace"), real)
-
-    def test_placeholders_and_globs_are_not_paths(self) -> None:
-        text = "Write `delivery/active/<CHG>/change.md` and read `delivery/milestones/M*.md`."
-
-        self.assertEqual(path_tokens(text, self.known), [])
+    def test_skill_verifier_checks_markdown_and_plain_package_files(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            package = root / "skills/common/sample"
+            (package / "references").mkdir(parents=True)
+            (package / "templates").mkdir()
+            skill = package / "SKILL.md"
+            skill.write_text(
+                "---\nname: sample\ndescription: Sample\n---\n"
+                "Read [guide](references/read%20me.md#use).\n"
+                "按需使用 templates/profile.md。\n"
+                "Read `references/notes.md`.\n"
+                "Patterns: `references/<name>.md`, `templates/*.md`.\n"
+                "示例：`templates/demo.md`。\n"
+                "```text\nExample: templates/demo.md\n```\n", encoding="utf-8")
+            files = ["references/read me.md", "templates/profile.md", "references/notes.md"]
+            for target in files:
+                (package / target).touch()
+            with redirect_stdout(io.StringIO()):
+                self.assertEqual(verify_skills.main(root), 0)
+            for line, target in enumerate(files, 5):
+                with self.subTest(target=target):
+                    (package / target).unlink()
+                    errors = io.StringIO()
+                    with redirect_stderr(errors):
+                        self.assertEqual(verify_skills.main(root), 1)
+                    self.assertIn(f"skills/common/sample/SKILL.md:{line}: {target}", errors.getvalue())
+                    (package / target).touch()
 
 
 if __name__ == "__main__":

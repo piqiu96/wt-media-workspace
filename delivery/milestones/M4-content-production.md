@@ -3,7 +3,7 @@
 - Milestone status: `DONE`
 - Completed: 2026-10-28（用户签收 M4-H2；见 CHG-20261015-098）
 - Product baseline: `docs/product/prd/详细文档/第五章_素材生产.md`
-- Engineering baseline: `docs/engineering/specs/2026-09-24-m4-m5-cloud-content-production.md`
+- Engineering baseline: [内容生产工程设计](../../docs/engineering/specs/内容生产设计.md#2-职责边界)
 - Decision: `docs/decisions/0017-m4-m5-cloud-owned-content-production.md`、`docs/decisions/0021-compose-four-layer-model.md`、`docs/decisions/0023-m3-m5-team-resources-and-production-operator.md`（2026-10-26 增量）
 - Confirmed: 2026-09-24，用户确认按 Cloud Scheduler / Worker / FFmpeg 方案直接更新并实施
 
@@ -441,4 +441,4 @@ CHG126结果：Cloud PR38和Workspace PR41均已合并，永久bucket直链及�
 
 ## 运营文件与资源库
 
-2026-11-29 用户确认执行，产品规则以 [PRD 第五章 §5.9](../../docs/product/prd/详细文档/第五章_素材生产.md#59-成片管理与下载中心) 和 [PRD 第六章 §6.6–6.7](../../docs/product/prd/详细文档/第六章_发布管理.md#66-图片库运营工具) 为准，工程边界见 [运营资源工程设计](../../docs/engineering/specs/2026-10-29-operating-resources.md)。用户在 Web 或起飞按固定目录查找上传及系统文件，在图片库、视频库主动登记可复用资源。两库通过 `file_id` 复用实际文件。成片保存一张封面，发布保存各位置最终确认的封面。系统原图和缩略图按业务权限访问，发布执行读取原图。任务原图结算后按引用安全回收，历史仍可查看缩略图。对应 [CHG-20261129-132](../active/CHG-20261129-132/change.md)。
+2026-11-29 用户确认执行。下载见 [PRD 第五章 §5.9](../../docs/product/prd/详细文档/第五章_素材生产.md#59-成片管理与下载中心)，文件位置与公开链接见 [ADR-0032](../../docs/decisions/0032-compose-resources-and-template-cutover.md#decision)。发布选图见 [PRD 第六章 §6.5.3](../../docs/product/prd/详细文档/第六章_发布管理.md#653-选择或制作封面)，图片库与模板分别见同章 [§6.6](../../docs/product/prd/详细文档/第六章_发布管理.md#66-图片库运营工具) 和 [§6.7](../../docs/product/prd/详细文档/第六章_发布管理.md#67-封面模板运营工具)。用户在 Web 或起飞按固定目录查找上传及系统文件，在图片库、视频库主动登记可复用资源。两库通过 `file_id` 复用实际文件。成片保存一张封面，发布保存各位置最终确认的封面。系统原图和缩略图按业务权限访问，发布执行读取原图。任务原图结算后按引用安全回收，历史仍可查看缩略图。对应 [CHG-20261129-132](../active/CHG-20261129-132/change.md)。

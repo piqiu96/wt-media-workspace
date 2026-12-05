@@ -12,6 +12,7 @@ ROOT = Path(__file__).resolve().parents[2]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 from scripts.lib.change_metadata import read_change
+from scripts.lib.workspace_config import ConfigError, read_document
 
 
 MILESTONE_STATUSES = {"NOT_STARTED", "IN_PROGRESS", "VERIFYING", "DONE"}
@@ -358,23 +359,18 @@ def validate_publishing_retirement(root: Path) -> list[str]:
     return errors
 
 
-def validate_contract_texts(human: str, machine: str) -> list[str]:
+def validate_contract_state(root: Path) -> list[str]:
+    try:
+        document = read_document(root / "config/contract-map.yaml")
+    except ConfigError as exc:
+        return [str(exc)]
     errors: list[str] = []
-    errors.extend(
-        require_all(
-            human,
-            ("Current state is mixed.", "`task_schemas` retired"),
-            "mixed contract state",
-        )
-    )
-    errors.extend(
-        require_all(
-            machine,
-            ("formal_definitions_active: true",),
-            "machine contract state",
-        )
-    )
-    if "  task_schemas:" in machine:
+    if document.get("formal_definitions_active") is not True:
+        errors.append("formal_definitions_active must be true")
+    contracts = document.get("contracts")
+    if not isinstance(contracts, dict):
+        errors.append("contract-map.yaml requires a contracts mapping")
+    elif "task_schemas" in contracts:
         errors.append("task_schemas machine state must be retired")
     return errors
 
@@ -497,13 +493,7 @@ def validate_alignment(root: Path = ROOT) -> list[str]:
     errors.extend(validate_active_change(root))
     errors.extend(validate_product_identity(root))
 
-    human_contract = (root / "docs" / "contracts" / "contract-map.md").read_text(
-        encoding="utf-8"
-    )
-    machine_contract = (root / "config" / "contract-map.yaml").read_text(
-        encoding="utf-8"
-    )
-    errors.extend(validate_contract_texts(human_contract, machine_contract))
+    errors.extend(validate_contract_state(root))
 
     release_matrix = (root / "config" / "release-matrix.yaml").read_text(
         encoding="utf-8"

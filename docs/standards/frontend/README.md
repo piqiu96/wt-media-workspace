@@ -31,6 +31,6 @@
 
 ## 可操作参考与原型
 
-[打开公共HTML参考](https://github.com/piqiu96/wt-media-cloud/blob/main/web/example/common/index.html) · [公共参考复用说明](https://github.com/piqiu96/wt-media-cloud/blob/main/web/example/common/README.md) · [业务原型起始页](https://github.com/piqiu96/wt-media-cloud/blob/main/web/example/proto/starter.html) · [窗口/代理完整原型](https://github.com/piqiu96/wt-media-cloud/blob/main/web/example/proto/browser-proxy/index.html)
+[公共 HTML 参考源码](https://github.com/piqiu96/wt-media-cloud/blob/main/web/example/common/index.html) · [公共参考复用说明](https://github.com/piqiu96/wt-media-cloud/blob/main/web/example/common/README.md) · [起始模板源码](https://github.com/piqiu96/wt-media-cloud/blob/main/web/example/proto/starter.html) · [工作台场景导航](https://github.com/piqiu96/wt-media-cloud/blob/main/web/example/README.md#场景导航)
 
 公共参考与原型代码统一由 Cloud `web/example/common/`、`web/example/proto/` 维护，设计讨论只放本机临时工作区；确认后业务规则回写 PRD，最终体验保留在 Cloud 原型。Workspace 不再维护长期 Design 工作稿。新原型优先引用 Cloud 正式组件、主题和公共模式；已确认 HTML 原型保留原有表现，随实际修改逐步接入正式组件。正式规则仍由本目录四份规范维护，原型不成为第二套规则或正式产品运行依赖。

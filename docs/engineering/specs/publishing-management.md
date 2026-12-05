@@ -2,9 +2,9 @@
 
 **发布管理继续使用现有 Cloud、Local Agent 和 Desktop。Cloud 管任务、作品事实和执行授权，Agent 操作浏览器，Desktop 连接本机能力。业务表按模块保存，文件仍由现有文件服务管理。**
 
-本文回答三个问题：系统由谁负责、数据怎么保存、出现并发和故障时怎么处理。**这是待实现的设计，不表示功能已经上线。** 用户流程和操作规则见 [PRD 第六章](../../product/prd/详细文档/第六章_发布管理.md)，页面见 [原型](https://github.com/piqiu96/wt-media-cloud/tree/main/web/example/proto/publishing-design)。本文的字段、接口和状态是实施建议；实际数据库迁移与接口契约由提供方在开发时落地。
+**本设计待实施。** 用户流程和操作规则见 [PRD 第六章](../../product/prd/详细文档/第六章_发布管理.md)，页面走查见[发布批次场景](https://github.com/piqiu96/wt-media-cloud/blob/main/web/example/README.md#发布批次)。本文定义职责、并发和故障处理建议；数据库迁移与接口契约由提供方维护。
 
-依赖：[系统架构](../architecture/社媒运营平台工程架构与分层设计_V1.md)、[社媒账号](social-accounts.md)、[运营资源](2026-10-29-operating-resources.md)、[内容生产](2026-09-24-m4-m5-cloud-content-production.md)、[认证 ADR-0022](../../decisions/0022-session-only-auth-and-agent-token.md)、[契约映射](../../contracts/contract-map.md)。
+依赖：[系统架构](../architecture/社媒运营平台工程架构与分层设计_V1.md)、[社媒账号](social-accounts.md)、[窗口归属与本机代理执行（ADR-0027）](../../decisions/0027-operating-resource-data-and-local-execution.md#decision)、[内容生产](内容生产设计.md#35-composite_output)、[认证 ADR-0022](../../decisions/0022-session-only-auth-and-agent-token.md)、[契约映射](../../contracts/contract-map.md)。
 
 ## 1. 总体架构
 
@@ -633,7 +633,7 @@ Agent 复用原执行日志记录清理状态（pending/failed/complete），不
 
 引用详情通过这些固定模式查询；图片停用只影响新选用，不释放或破坏历史。仅本地续编、未保存表单和未采用建议不阻止 Cloud 文件删除，恢复时重新校验。
 
-成片缩略图由Cloud生产Worker从最终视频实际取帧，保存为既有文件引用；字段与成功事务见生产工程设计§3.5。快速发布读取已授权成片的 `thumbnail`，不以素材图、占位图或失效旧图补造。新建选择成片可默认采用真实缩略图；图片库替换及模板合成仍需重新校验与确认。
+快速发布读取已授权成片的 `thumbnail`。它引用生产 Worker 登记的封面文件，优先采用可获取的素材封面，缺图时取最终视频首帧；成片关联字段与成功事务见生产工程设计 §3.5。旧成片缺少该引用时显示未生成。新建任务可采用成片封面，图片库替换及模板合成仍需重新校验与确认。发布按位置保存确认的 `file_id`，冻结后 Agent 按授权读取对应完整原图。历史展示可读取按权限生成的 WebP 缩略图。验收边界见 [M4 运营文件与资源库](../../../delivery/milestones/M4-content-production.md#运营文件与资源库)。
 
 图片库与文件管理删除必须调用同一套引用检查。创建正式引用和删除都锁现有 `operations_files` 文件行；多文件按 ID 排序。**删除分为数据库确认和物理删除两步，不在数据库事务里删除对象。**
 

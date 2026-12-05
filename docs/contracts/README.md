@@ -6,8 +6,7 @@ This directory holds human-readable governance for cross-repository contracts. T
 
 ## Index
 
-- [Ownership](ownership.md): which repository owns each contract area.
-- [Contract map](contract-map.md): current active contract revisions and their providers.
+- [Contract map](contract-map.md): locate providers, consumers, formal revisions and integration evidence.
 - [Compatibility policy](compatibility-policy.md): how compatible changes are reviewed.
 - [Breaking-change policy](breaking-change-policy.md): what requires a new contract revision or migration.
 

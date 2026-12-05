@@ -9,11 +9,17 @@ from __future__ import annotations
 import re
 import sys
 from pathlib import Path
+from urllib.parse import unquote
 
 
 ROOT = Path(__file__).resolve().parents[2]
-SKILLS_ROOT = ROOT / "skills"
 SKILL_NAME_RE = re.compile(r"^[a-z][a-z0-9-]*$")
+PACKAGE_REF = re.compile(
+    r'\]\(\s*(?:<([^>]+)>|([^\s)]+))(?:\s+"[^"]*")?\s*\)'
+    r'|`([^`\n]+)`'
+    r'|(?<![\w./-])((?:\./)?(?:references|templates)/[^\s`，。；、,;)]+)'
+)
+EXAMPLE_PREFIX = re.compile(r"(?:\bexamples?|\bfor example|\be\.g\.|示例|例如)\s*[:,：，]?\s*$", re.I)
 
 
 def parse_frontmatter(path: Path) -> dict[str, str]:
@@ -37,19 +43,46 @@ def parse_frontmatter(path: Path) -> dict[str, str]:
     return data
 
 
-def iter_skill_files() -> list[Path]:
-    return sorted(SKILLS_ROOT.glob("*/*/SKILL.md"))
+def package_file_errors(path: Path, rel: Path) -> list[str]:
+    errors = []
+    fence = ""
+    for lineno, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
+        marker = re.match(r"^\s*(`{3,}|~{3,})", line)
+        if marker:
+            if not fence:
+                fence = marker[1]
+            elif marker[1].startswith(fence):
+                fence = ""
+            continue
+        if fence:
+            continue
+        for match in PACKAGE_REF.finditer(line):
+            if (match[3] or match[4]) and EXAMPLE_PREFIX.search(line[:match.start()]):
+                continue
+            target = next(value for value in match.groups() if value is not None)
+            if match[4]:
+                target = target.rstrip(".")
+            target = unquote(target.partition("#")[0]).removeprefix("./")
+            if not target.startswith(("references/", "templates/")):
+                continue
+            if any(char in target for char in "<>*?[]{}") or target.endswith("/"):
+                continue
+            file = path.parent / target
+            if not file.resolve().is_relative_to(path.parent.resolve()) or not file.is_file():
+                errors.append(f"{rel}:{lineno}: {target} missing from skill package")
+    return errors
 
 
-def main() -> int:
+def main(root: Path = ROOT) -> int:
     errors: list[str] = []
-    skill_files = iter_skill_files()
+    skill_files = sorted((root / "skills").glob("*/*/SKILL.md"))
     if not skill_files:
         errors.append("no skill source files found")
 
     names: set[str] = set()
     for path in skill_files:
-        rel = path.relative_to(ROOT)
+        rel = path.relative_to(root)
+        errors.extend(package_file_errors(path, rel))
         try:
             meta = parse_frontmatter(path)
         except ValueError as exc:

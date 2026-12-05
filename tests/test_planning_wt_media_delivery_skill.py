@@ -19,6 +19,10 @@ class PlanningWtMediaDeliverySkillTests(unittest.TestCase):
     def setUpClass(cls) -> None:
         cls.text = SKILL.read_text(encoding="utf-8")
 
+    def test_snapshot_only_command_resolves_from_workspace_root(self) -> None:
+        self.assertRegex(self.text, r"`python3 scripts/prepare_ai_workspace\.py --change <CHG>` from the Workspace root")
+        self.assertTrue((ROOT / "scripts/prepare_ai_workspace.py").is_file())
+
     def test_small_bug_does_not_force_milestone_rewrite(self) -> None:
         self.assertIn(
             "Do not rewrite a Milestone for a field display Bug.",

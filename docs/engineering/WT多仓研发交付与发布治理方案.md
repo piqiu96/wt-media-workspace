@@ -410,7 +410,7 @@ Merge-CHG 不是跨仓单一 Git PR；每个仓库仍然有自己的 PR 和合�
 - `releases/manifests/<产品Tag>.yaml`：固定产品版本、RC/stable 通道、环境、Cloud origin、Cloud/Agent/Desktop 组件 Tag 和构建目标。
 - `.github/workflows/release.yml`：产品 Tag push 触发；按 Manifest 固定组件 Tag 检出四仓源码，构建、验证、打包并上传制品。
 - `scripts/release/publish.sh`：校验 SHA256 和资产集合，创建 GitHub Release；RC 公开为 Pre-release，stable 在工作流后续步骤自动公开。
-- `docs/devops/服务部署.md`：当前生产部署步骤以下载 Cloud 制品、服务器预检、停止进程、切换部署、启动和线上验收为准。
+- 现场操作见 [Cloud 部署手册](https://github.com/piqiu96/wt-media-cloud/blob/main/deploy/DEPLOYMENT.md)，按本次制品和有效 profile 执行。
 
 本方案不把 ADR 文本当作真实脚本行为的替代；后续修改以当前脚本、Manifest、Workflow 和服务器部署说明为准，并同步修正文档。
 

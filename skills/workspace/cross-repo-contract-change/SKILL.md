@@ -5,11 +5,11 @@ description: Manage provider-owned contract changes and generated consumer updat
 
 # Cross-Repo Contract Change
 
-Use this skill for any Cloud API, Cloud-Agent API, or Local Agent API contract change.
+Use this skill from Workspace for cross-repository contract changes. Cloud provides the business and Cloud-Agent contracts. Agent provides the local contracts. Select consumers for the affected contract from the machine map.
 
 ## Sequence
 
-1. Confirm contract owner from `docs/contracts/ownership.md`.
+1. Start at `wt-media-workspace/docs/contracts/contract-map.md`. Look up the contract's `owner`, `path`, revision and consumers in `wt-media-workspace/config/contract-map.yaml`. Resolve the owner's checkout through the Workspace repository map or the registered CHG worktrees, then open the definition inside that checkout.
 2. Update provider contract files.
 3. Decide whether the change is compatible.
 4. Regenerate consumer code if generators exist.

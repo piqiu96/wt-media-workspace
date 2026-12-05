@@ -707,4 +707,4 @@ Codex 每次必须按 `AGENT-INDEX.md` §4 的**读取顺序**执行——该节
 
 2026-11-06 用户确认的资源与合成闭环增量按 [M4-O](milestones/M4-content-production.md#m4-o-resource-composition-cutover) 及CHG121～125顺序独立交付；已授权清理现有改动后自动继续，在原仓库执行。
 
-2026-11-27用户确认独立新增[B站作品六项指标](completed/CHG-20261127-131/change.md)，验收闭环见[作品指标](milestones/M-publishing-operations.md#B站作品指标)，不改变CHG130发布验收范围。
+2026-11-27用户确认独立新增[B站作品六项指标](completed/CHG-20261127-131/change.md)，验收闭环见[作品指标](milestones/M-publishing-operations.md#b站作品指标)，不改变CHG130发布验收范围。

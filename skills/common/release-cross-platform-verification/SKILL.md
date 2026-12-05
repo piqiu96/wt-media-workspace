@@ -5,7 +5,7 @@ description: Verify a validated Cloud, Agent, and Desktop release combination.
 
 # Release Cross-Platform Verification
 
-Use this skill when preparing or reviewing a release matrix update.
+Use this skill when preparing or reviewing `wt-media-workspace/config/release-matrix.yaml` in the selected Workspace checkout. Compare the release inputs with the corresponding Cloud, Agent and Desktop provider definitions or consumer locks.
 
 ## Check
 
@@ -18,4 +18,4 @@ Use this skill when preparing or reviewing a release matrix update.
 
 ## Output
 
-Update or review `config/release-matrix.yaml` and list residual risks.
+Record the verified combination in the Workspace release matrix and list residual risks.
