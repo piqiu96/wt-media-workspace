@@ -9,35 +9,6 @@ contracts:
     state: active
     formal_definition: active
     api_major_version: v1
-    # 2026.09.06.1 → 2026.10.02.1：cloud-api 的 v1/file-transfer.openapi.yaml
-    # 已由 cloud 仓推进（该值此前与定义脱节，由 verify_m0_config 的活源对比抓出）。
-    # 2026.10.23.1：登录改为只认 user_sessions、BitBrowser 绑定走 Agent Token、
-    # Profile 双作用域；identity 与 browser-profiles 一并推进。
-    # 2026.10.26.1：content-production 增加策略/任务/成片 operator_id 与负责人
-    # 目录 /compose-operators；历史行不回填。
-    # 2026.10.26.2：素材库改为团队授权、游戏只做筛选；列表增加加入/我的使用/
-    # 团队使用三个维度的筛选与投影，下载只允许从当前用户有效「我的素材」发起。
-    # 2026.10.27.1：成片列表增加 game_id（只收窄，普通运营越界 403）；
-    # 执行结果不明确的核对从「仅管理员」放宽为管理员或同团队高级运营。
-    # 2026.10.27.2：自动选材改为策略团队素材池；新增
-    # GET /compose-strategies/{id}/runs/tasks 的 ComposeBatchView/ComposeBatchCounts，
-    # 无 run 返回 404；任务与成片 material_usage_id 允许 null。
-    # 2026.10.27.3：media-accounts 的 Platform 枚举把 baijiahao 改为 baidu
-    # （CHG-20261015-098 第三轮平台标识统一，见 ADR-0024）。
-    # 2026.10.27.4：content-production 的素材读取说明补上创建人
-    # （created_by / created_by_name）。
-    # 2026.10.27.5：identity 的 OperationTeam 增加 user_count。
-    # 2026.10.27.6：MediaAccount 增加只读 user_name（使用人），并声明
-    # check / cookies/read / cookies/read-sync 三个本地操作入口的角色与归属门禁。
-    # 2026.10.29.1：游戏目录收敛为扁平类目；category_id/category_ids 使用数字 ID，
-    # identity/media-accounts/content-production 使用 type + enabled。
-    # 2026.10.29.2：代理归属团队、检测改由 Cloud 执行、窗口写回后读回；
-    # proxies 补齐生命周期与 profile-unbind / 批量分配，browser-profiles
-    # 补齐角色团队范围、确认体与窗口字段（CHG-20261028-099）。
-    # 2026.10.30.1：CHG099 代理 ID 改为自增整数，窗口代理关系及操作回执同步迁移；
-    # 代理列表新增管理员团队文本搜索（ADR-0029）。
-    # CHG106：新增单数 image-asset 接口，文件响应增加实际图片元信息；兼容性新增。
-    # 发布计划推荐请求仅含 goals、batches；发布接口新增按平台读取文案风格。
     contract_revision: "2026.12.01.1"
     consumers:
       - wt-media-cloud/web
@@ -48,10 +19,6 @@ contracts:
     state: active
     formal_definition: active
     api_major_version: v1
-    # 2026.10.13.1：v1/file-transfer.openapi.yaml 已推进（map 停在 2026.10.01.1，
-    # 由活源对比抓出）。
-    # 2026.10.23.1：Agent Token 鉴权保留；通用 task lease/report、preflight 和
-    # sensitive permit 契约已退役，文件传输使用独立契约。
     contract_revision: "2026.11.30.2"
     minimum_agent_contract_revision: "2026.11.25.2"
     compatibility_endpoint: /api/v1/cloud-agent/compatibility
@@ -62,22 +29,6 @@ contracts:
     path: ../wt-media-cloud/contracts/business-schemas
     state: active
     formal_definition: active
-    # 2026.07.14.4 → 2026.10.02.1：三个定义文件早已推进（identity/browser-profile/
-    # media-account），map 停在旧值上无人可见，由活源对比抓出。
-    # 2026.10.23.1：UserSession/BitAccountView（掩码）与 FileTransferTask.claimed_by。
-    # 2026.10.26.1：Material 增加查看者关系（usage_status/added_at）、我的使用
-    # （my_usage）与团队成功成片汇总（usage）；历史无负责人的成片只计总数。
-    # 2026.10.27.1：ComposeSchedule.material_scope 增加 team_materials（当前
-    # 执行语义）；creator_usages 保留为历史持久值，旧 schedule_json 不重写。
-    # 2026.10.27.2：MediaAccount.platform 枚举改为 baidu。
-    # 2026.10.27.3：Material 增加素材操作人 created_by（必填）与
-    # created_by_name（解析不到时不出现），三种角色都读。
-    # 2026.10.27.4：OperationTeam 增加 user_count（随列表读取的成员数）。
-    # 2026.10.29.1：Category 使用自增数字 ID、固定 type、enabled；MediaAccount 使用 category_ids。
-    # 2026.10.29.2：三块运营资源统一 enabled、bit_/platform_/last_check_ 前缀；
-    # 删除扫描候选、账号标签冗余列和旧代理字段。
-    # 2026.10.30.1：browser-profile 的代理引用改为整数（ADR-0029）。
-    # CHG106：成片增加真实PNG缩略图投影，引用ID按字符串保存。
     schema_revision: "2026.11.26.1"
     consumers:
       - wt-media-cloud/web
@@ -88,11 +39,6 @@ contracts:
     path: ../wt-media-cloud/contracts/business-enums
     state: active
     formal_definition: active
-    # 2026.07.14.3 → 2026.09.26.2：identity.yaml（2026.07.22.1）与
-    # content-production.yaml（2026.09.26.2，CHG-20260930-069）已推进。
-    # 2026.10.23.1：identity 增加 client_type 与 invalidated_reason。
-    # 2026.10.27.1：media-account 的 platforms 枚举改为 baidu。
-    # 2026.10.29.2：媒体账号平台登录状态、窗口 local_state 和代理操作枚举收敛。
     enum_revision: "2026.11.05.4"
     consumers:
       - wt-media-cloud/web
@@ -103,12 +49,6 @@ contracts:
     path: ../wt-media-cloud/contracts/cloud-error-codes
     state: active
     formal_definition: active
-    # 2026.07.14.5 → 2026.10.02.1：agent-runtime/browser-profile/profile-guard
-    # 三个错误码文件已推进，map 停在旧值，由活源对比抓出。
-    # 2026.10.23.1：会话/Agent Token/BitBrowser 绑定/统一 Preflight 的错误码重写，
-    # 新增 v1/execution.yaml；节点凭证与 permit credential 的错误码删除。
-    # 2026.10.26.1：content-production 补登记 compose_task_not_retryable（409）。
-    # 2026.10.29.2：删除通用任务/preflight/permit 错误码，代理改为预约与重试错误。
     error_revision: "2026.11.25.2"
     consumers:
       - wt-media-cloud/web
@@ -120,19 +60,6 @@ contracts:
     state: active
     formal_definition: active
     api_major_version: v1
-    # CHG-20260924-061 T-04 added GET/POST /api/v1/save-directory, which moves the
-    # definition to 2026.09.27.1. This line was already stale before that change:
-    # it read 2026.09.06.1 while the definition said 2026.09.24.1, and the stale
-    # pair passed everything, because the only check that pins this value compares
-    # it to a constant in scripts/verify/verify_m0_config.py -- never to the definition
-    # file sitting beside it. CHG-20260923-059 T-09 measured that drift and
-    # CHG-20260925-063 T-01 then moved that constant onto the stale value.
-    # CHG-20261002-074 added the optional `scan` parameter to GET /api/v1/status,
-    # which moves the definition to 2026.10.03.1, and synced that constant as well.
-    # 2026.10.23.1：新增 Agent Token 交接、BitBrowser 绑定、敏感任务预检与许可
-    # 交还、Profile CRUD 与 Cookie 读取；扫描带 observed_at。
-    # 2026.10.27.1：AccountCheckRequest.platform 枚举改为 baidu。
-    # 2026.10.29.2：Cloud 检测接管代理健康；Agent 停止暴露 proxy-check，窗口/账号/代理同步接口保留。
     contract_revision: "2026.11.28.2"
     consumers:
       - wt-media-desktop
@@ -157,11 +84,6 @@ contracts:
     path: ../wt-media-agent/contracts/local-error-codes
     state: active
     formal_definition: active
-    # The newest of the area's definitions, as `local_event_schemas` does: the
-    # files carry their own revisions. CHG-20261023-101 advanced BitBrowser
-    # refusals and transfer errors to 2026.10.23.1. CHG-20261028-099 added
-    # explicit proxy assignment outcomes, moving `v1/bitbrowser.yaml` to
-    # 2026.10.29.1.
     error_revision: "2026.11.21.2"
     consumers:
       - wt-media-desktop

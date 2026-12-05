@@ -4,7 +4,7 @@
 - Level: S
 - 锚点：`delivery/milestones/M3-content-discovery-v2.md` §2.1；验收登记 `delivery/completed/CHG-20260916-052/evidence/m3-e3-acceptance-20260923/`
 - 日期：2026-09-23
-- 基线：`docs/product/prd/详细文档/第四章_内容挖掘.md`；ADR-0013、ADR-0014、ADR-0015
+- 基线：`docs/product/prd/详细文档/第四章_内容挖掘.md`；[Cloud 内容发现](../../../docs/engineering/architecture/社媒运营平台模块分界分层和通信规约.md#cloud-owned-内部执行)
 - 当前仓库：`wt-media-cloud` 为主；`wt-media-workspace`（验收脚本与治理记录）为辅。
 - 未激活：本草案按用户 2026-09-23 裁定登记——「缺陷移入 planned，另立后续 CHG」。缺陷由本 CHG 独立处理。
 
@@ -49,7 +49,7 @@ S-1 的现状与裁定不因 055 改变：055 未读取、未修改、未引用�
 - **不重写 git 历史**、不改 `config/credentials/douyin.toml`、不加 `.gitignore` —— S-1 的仓库动作
   需用户在激活本 CHG 时**重新确认**（原裁定是「只登记」，不自动转为「现在就修」）。
 - 不借本 CHG 扩充 M3 业务能力；不重新打开已暂停的 C2（博主搜索）与 E2（作者策略）。
-- 不复活「只读业务流转视图」——已按用户 2026-09-23 裁定移出验收范围，ADR-0013 第 8 条的
+- 不复活「只读业务流转视图」——已按用户 2026-09-23 裁定移出验收范围，PRD 第四章的
   禁止性约束不变。
 - 不把 M3 标记 DONE；签收仍属用户裁定。
 - 不把 D9、D-scheduler-2 这两项**需产品决策**的问题自行定调（见下「待决」）。

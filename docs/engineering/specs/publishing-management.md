@@ -4,7 +4,7 @@
 
 **本设计待实施。** 用户流程和操作规则见 [PRD 第六章](../../product/prd/详细文档/第六章_发布管理.md)，页面走查见[发布批次场景](https://github.com/piqiu96/wt-media-cloud/blob/main/web/example/README.md#发布批次)。本文定义职责、并发和故障处理建议；数据库迁移与接口契约由提供方维护。
 
-依赖：[系统架构](../architecture/社媒运营平台工程架构与分层设计_V1.md)、[社媒账号](social-accounts.md)、[窗口归属与本机代理执行（ADR-0027）](../../decisions/0027-operating-resource-data-and-local-execution.md#decision)、[内容生产](内容生产设计.md#35-composite_output)、[用户会话与 Agent Token](../architecture/社媒运营平台模块分界分层和通信规约.md#191-用户会话与-agent-token)、[契约映射](../../contracts/contract-map.md)。
+依赖：[系统架构](../architecture/社媒运营平台工程架构与分层设计_V1.md)、[社媒账号](social-accounts.md)、[窗口和代理执行](../architecture/社媒运营平台模块分界分层和通信规约.md#窗口和代理执行)、[内容生产](内容生产设计.md#35-composite_output)、[用户会话与 Agent Token](../architecture/社媒运营平台模块分界分层和通信规约.md#191-用户会话与-agent-token)、[契约映射](../../contracts/contract-map.md)。
 
 ## 1. 总体架构
 
@@ -121,7 +121,7 @@ sequenceDiagram
 | `Publisher` | `platforms/publish.py` 用 Protocol 约定 `publish(payload, control, *, method=PublishMethod.BROWSER)`；消费固定内容、本地路径与预期 UID，返回本次回执。控制含停止检查、准备完成通知与提交前许可；公共入口不接收 Page、Token 或数据库模型 |
 | `BaiduPublisher` / `BrowserPublisher` | 同放 `platforms/baidu/publisher.py`。前者选择实现，组织两次身份核对、准备、提交许可与一次提交；后者封装当前页面、选择器、填写、平台检查与回执。基础 API 仍通过 clients，公共会话经 services/browser；一期只支持 browser，不创建 API 投稿占位或浏览器子目录 |
 
-目录和依赖边界见 [ADR-0016「平台执行边界」](../../decisions/0016-agent-runtime-layering-and-dependency-boundaries.md#平台执行边界)。首次实读 UID 成功后，准备完成回调才允许持久化 prepared 并报告 ready；上传后再次核实 UID，提交前回调记录屏障且取得新鲜许可后才可提交。业务入口通过参数固定 browser，暂不增加用户选择页面、Cloud 字段或外部契约。
+目录和依赖边界见 [Agent 本仓架构](https://github.com/piqiu96/wt-media-agent/blob/main/AGENT-INDEX.md#4-本仓架构)。首次实读 UID 成功后，准备完成回调才允许持久化 prepared 并报告 ready；上传后再次核实 UID，提交前回调记录屏障且取得新鲜许可后才可提交。业务入口通过参数固定 browser，暂不增加用户选择页面、Cloud 字段或外部契约。
 
 使用现有 bootstrap 显式装配，通过简单平台映射选择 Publisher；不引入动态插件、全局单例注册系统或通用工作流引擎。页面操作直接使用 Playwright API，不再包装一套同名浏览器操作接口。首版可使用同步 API 对接现有同步执行器，同一会话的 Playwright 调用留在同一执行线程；心跳线程只传递停止信号，不操作页面。
 

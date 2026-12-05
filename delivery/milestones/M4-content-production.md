@@ -4,7 +4,7 @@
 - Completed: 2026-10-28（用户签收 M4-H2；见 CHG-20261015-098）
 - Product baseline: `docs/product/prd/详细文档/第五章_素材生产.md`
 - Engineering baseline: [内容生产工程设计](../../docs/engineering/specs/内容生产设计.md#2-职责边界)
-- Decision: `docs/decisions/0017-m4-m5-cloud-owned-content-production.md`、[模板、策略与执行代码](../../docs/engineering/specs/内容生产设计.md#33-compose_template-与-compose_strategy)、[负责人、选材与使用事实](../../docs/decisions/0014-m3-team-content-scope.md#负责人选材与使用事实)（2026-10-26 增量）
+- 工程设计：[内容生产设计](../../docs/engineering/specs/内容生产设计.md)。
 - Confirmed: 2026-09-24，用户确认按 Cloud Scheduler / Worker / FFmpeg 方案直接更新并实施
 
 ## 1. 里程碑目标

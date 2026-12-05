@@ -5,7 +5,7 @@ description: Add or modify Agent platform adapters for Douyin, Bilibili, or Baij
 
 # Agent Platform Adapter Change
 
-Use this skill in the Agent checkout when changing platform-specific execution behavior. Read “平台执行边界” in the selected Workspace checkout at `wt-media-workspace/docs/decisions/0016-agent-runtime-layering-and-dependency-boundaries.md`.
+Use this skill in the Agent checkout when changing platform-specific execution behavior. Read this Agent checkout’s `AGENT-INDEX.md` (本仓架构) and use `tests/test_dependency_boundaries.py` to check dependency direction.
 
 ## Check
 

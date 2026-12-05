@@ -1,6 +1,6 @@
 # 社媒账号：数据、接口与本机执行
 
-产品规则见[第三章 §3.3](../../product/prd/详细文档/第三章_用户与账号管理.md#33-社媒账号管理)，交互评审见[社媒账号场景](https://github.com/piqiu96/wt-media-cloud/blob/main/web/example/README.md#社媒账号)。原账号方案尚未上线时，已确认以一套日常维护、人工登录识别和 Cookie 接入流程替代旧开户方案。该取舍限于账号业务；共享窗口、代理和本机执行继续按 [ADR-0027](../../decisions/0027-operating-resource-data-and-local-execution.md) 复用。本文定义目标设计，实施及验收状态归 Delivery。正式 OpenAPI、Schema 和 DTO 由提供方维护。
+产品规则见[第三章 §3.3](../../product/prd/详细文档/第三章_用户与账号管理.md#33-社媒账号管理)，交互评审见[社媒账号场景](https://github.com/piqiu96/wt-media-cloud/blob/main/web/example/README.md#社媒账号)。原账号方案尚未上线时，已确认以一套日常维护、人工登录识别和 Cookie 接入流程替代旧开户方案。该取舍限于账号业务；共享窗口、代理和本机执行继续按 [窗口和代理执行](../architecture/社媒运营平台模块分界分层和通信规约.md#窗口和代理执行) 复用。本文定义目标设计，实施及验收状态归 Delivery。正式 OpenAPI、Schema 和 DTO 由提供方维护。
 
 ## 1. 数据归属与四张领域表
 
@@ -183,7 +183,7 @@ Agent 只执行本机和平台能力；Cloud browser_profile_id 是数据库 ID�
 
 | 归属 | 本次落地责任 |
 | --- | --- |
-| Workspace | 维护 PRD、本文、原型和 CHG 的账号业务范围；共享窗口与代理执行边界见 ADR-0027 |
+| Workspace | 维护 PRD、本文、原型和 CHG 的账号业务范围；共享窗口与代理执行边界见[窗口和代理执行](../architecture/社媒运营平台模块分界分层和通信规约.md#窗口和代理执行) |
 | Cloud Backend | 正式数据、角色/归属、检查结算、Cookie 当前处理、批次 JSON 与冲突控制；提供方正式定义 Cloud API/Schema/枚举/错误码 |
 | Cloud web | 唯一 Vue 业务源码；两端共用页面，按原型和公共规范实现；Desktop 场景按当前 Cloud 许可调用本机能力并回报结果 |
 | Agent | 平台/浏览器真实读取和写入、平台域隔离、创建结果核实；提供方定义 Local API，不保存批次业务库 |

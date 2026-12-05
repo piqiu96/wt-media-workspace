@@ -533,7 +533,7 @@ M2只有在全部追踪项和真实Evidence通过，并由用户完成人工整�
 
 ### M2-F 后续入口例外（2026-10-26）
 
-上文 M2-A 的“高级运营、管理员不能登录 Desktop”是原验收口径。M3–M5 后续产品裁定允许这两种角色登录 Desktop 并使用**共用 Cloud 业务页面**，见 [身份与范围](../../docs/decisions/0009-user-role-team-and-identifier-model.md#身份与范围) 与 [M3-F](M3-content-discovery-v2.md#m3-f-public-content-scope)。本机浏览器操作的角色准入和当前用户身份边界不随 Cloud 页面开放；实现与复验由 CHG-20261026-102 承载，不改写原 M2 验收证据。
+上文 M2-A 的“高级运营、管理员不能登录 Desktop”是原验收口径。M3–M5 后续产品裁定允许这两种角色登录 Desktop 并使用**共用 Cloud 业务页面**，见 [身份与权限](../../docs/product/prd/详细文档/第三章_用户与账号管理.md#32-用户管理) 与 [M3-F](M3-content-discovery-v2.md#m3-f-public-content-scope)。本机浏览器操作的角色准入和当前用户身份边界不随 Cloud 页面开放；实现与复验由 CHG-20261026-102 承载，不改写原 M2 验收证据。
 
 ### M2-G 起飞品牌、登录页与桌面图标
 
