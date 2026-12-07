@@ -56,28 +56,23 @@ class VerifyAIWorkspaceTests(unittest.TestCase):
                 "# Workspace entry\n\n规则见 AGENT-INDEX.md。\n",
                 encoding="utf-8",
             )
-        (self.workspace / "AGENT-INDEX.md").write_text(
-            "# Workspace rules\n", encoding="utf-8"
-        )
+        (self.workspace / "AGENT-INDEX.md").write_text("# Workspace rules\n", encoding="utf-8")
         (self.workspace / ".ai").mkdir()
         self.write_context(f"- Active CHG: `{CHANGE_ID}`\n")
         (self.workspace / "config").mkdir()
-        (self.workspace / "config" / "repository-map.yaml").write_text(
+        self.write_repository_map(
+            "tools:\n"
+            "  - codex\n"
+            "  - claude\n"
             "repositories:\n"
-            '  cloud:\n    path: "../wt-media-cloud"\n'
-            '  agent:\n    path: "../wt-media-agent"\n'
-            '  desktop:\n    path: "../wt-media-desktop"\n'
-            '  workspace:\n    path: "../wt-media-workspace"\n',
-            encoding="utf-8",
+            '  cloud:\n    path: "../wt-media-cloud"\n    skills:\n      - flow-debug\n'
+            '  agent:\n    path: "../wt-media-agent"\n    skills:\n      - flow-debug\n'
+            '  desktop:\n    path: "../wt-media-desktop"\n    skills:\n      - flow-debug\n'
+            '  workspace:\n    path: "../wt-media-workspace"\n    skills:\n      - flow-debug\n'
         )
-        self.write_distribution(
-            "targets:\n"
-            '  cloud:\n    path: "../wt-media-cloud"\n    groups:\n      - common\n'
-            '  agent:\n    path: "../wt-media-agent"\n    groups:\n      - common\n'
-            '  desktop:\n    path: "../wt-media-desktop"\n    groups:\n      - common\n'
-            '  workspace:\n    path: "../wt-media-workspace"\n    groups:\n      - common\n'
-        )
-        (self.workspace / "skills" / "common").mkdir(parents=True)
+        skill = self.workspace / "skills" / "flow-debug"
+        skill.mkdir(parents=True)
+        (skill / "SKILL.md").write_text("---\nname: flow-debug\ndescription: Debug\n---\n", encoding="utf-8")
         (self.workspace / "delivery" / "active" / CHANGE_ID).mkdir(parents=True)
         (self.workspace / "delivery" / "active" / CHANGE_ID / "change.md").write_text(
             f"# {CHANGE_ID}: Test\n\n- Status: ACTIVE\n", encoding="utf-8"
@@ -96,10 +91,8 @@ class VerifyAIWorkspaceTests(unittest.TestCase):
             f"# WT Media Current AI Context\n\n{body}", encoding="utf-8"
         )
 
-    def write_distribution(self, body: str) -> None:
-        (self.workspace / "config" / "skills-distribution.yaml").write_text(
-            body, encoding="utf-8"
-        )
+    def write_repository_map(self, body: str) -> None:
+        (self.workspace / "config" / "repository-map.yaml").write_text(body, encoding="utf-8")
 
     def write_ledger(self, change_id: str) -> None:
         (self.workspace / "delivery" / "LEDGER.md").write_text(
@@ -139,24 +132,18 @@ class VerifyAIWorkspaceTests(unittest.TestCase):
         (self.repos["cloud"] / "CLAUDE.md").write_text(
             "# Cloud entry\n\nOnly AGENT-INDEX.md is named.\n", encoding="utf-8"
         )
-        self.assertIn(
-            "cloud: CLAUDE.md does not reference DIRECTORY_MAP.md", self.errors()
-        )
+        self.assertIn("cloud: CLAUDE.md does not reference DIRECTORY_MAP.md", self.errors())
 
         (self.repos["cloud"] / "CLAUDE.md").write_text(
             "# Cloud entry\n\nOnly DIRECTORY_MAP.md is named.\n", encoding="utf-8"
         )
-        self.assertIn(
-            "cloud: CLAUDE.md does not reference AGENT-INDEX.md", self.errors()
-        )
+        self.assertIn("cloud: CLAUDE.md does not reference AGENT-INDEX.md", self.errors())
 
     def test_peer_entry_cannot_be_a_symlink(self) -> None:
         target = self.repos["desktop"] / "CLAUDE.md"
         target.unlink()
         target.symlink_to("AGENTS.md")
-        self.assertIn(
-            "desktop: CLAUDE.md must be an independent entry file", self.errors()
-        )
+        self.assertIn("desktop: CLAUDE.md must be an independent entry file", self.errors())
 
     def test_hardcoded_sibling_path_is_an_error(self) -> None:
         with (self.repos["agent"] / "AGENTS.md").open("a", encoding="utf-8") as handle:
@@ -191,37 +178,20 @@ class VerifyAIWorkspaceTests(unittest.TestCase):
         self.write_ledger("CHG-20260722-999")
         self.assertTrue(any("LEDGER and delivery/active disagree" in error for error in self.errors()))
 
-    def test_repository_and_skill_target_paths_must_agree(self) -> None:
-        body = (self.workspace / "config" / "skills-distribution.yaml").read_text()
-        self.write_distribution(body.replace("../wt-media-cloud", "../wt-media-cloud-web"))
-        self.assertTrue(any("repository 'cloud' path disagrees" in error for error in self.errors()))
+    def test_all_skills_must_be_claimed_without_wildcard(self) -> None:
+        extra = self.workspace / "skills" / "flow-review"
+        extra.mkdir(parents=True)
+        (extra / "SKILL.md").write_text("---\nname: flow-review\ndescription: Review\n---\n", encoding="utf-8")
+        self.assertTrue(any("skill 'skills/flow-review' is not claimed" in error for error in self.errors()))
 
-    def test_repository_target_must_exist_in_distribution(self) -> None:
-        body = (self.workspace / "config" / "skills-distribution.yaml").read_text()
-        body = body.replace(
-            '  cloud:\n    path: "../wt-media-cloud"\n    groups:\n      - common\n', ""
-        )
-        self.write_distribution(body)
-        self.assertTrue(any("repository 'cloud' is missing" in error for error in self.errors()))
+    def test_claimed_skill_must_exist(self) -> None:
+        body = (self.workspace / "config" / "repository-map.yaml").read_text(encoding="utf-8")
+        self.write_repository_map(body.replace("      - flow-debug", "      - missing-skill", 1))
+        self.assertTrue(any("targets claim a missing skill: skills/missing-skill" in error for error in self.errors()))
 
-    def test_distribution_repository_target_must_exist_in_map(self) -> None:
-        body = (self.workspace / "config" / "skills-distribution.yaml").read_text()
-        body += '  cloud-web:\n    path: "../wt-media-cloud-web"\n    groups:\n      - common\n'
-        self.write_distribution(body)
-        self.assertTrue(any("target 'cloud-web' is kind: repository" in error for error in self.errors()))
-
-    def test_all_skill_groups_must_be_claimed(self) -> None:
-        (self.workspace / "skills" / "desktop").mkdir()
-        self.assertTrue(any("skill group 'skills/desktop' is not claimed" in error for error in self.errors()))
-
-    def test_claimed_skill_group_must_exist(self) -> None:
-        body = (self.workspace / "config" / "skills-distribution.yaml").read_text()
-        self.write_distribution(body.replace("      - common", "      - missing", 1))
-        self.assertTrue(any("targets claim a missing skill group" in error for error in self.errors()))
-
-    def test_malformed_distribution_is_reported(self) -> None:
-        self.write_distribution('targets:\n  cloud: ["../wt-media-cloud"]\n')
-        self.assertTrue(any("skills-distribution.yaml:2:" in error for error in self.errors()))
+    def test_malformed_repository_map_is_reported(self) -> None:
+        self.write_repository_map('repositories:\n  cloud: ["../wt-media-cloud"]\n')
+        self.assertTrue(any("repository-map.yaml:2:" in error for error in self.errors()))
 
     def test_config_reader_comes_from_workspace_under_test(self) -> None:
         config = self.module.load_workspace_config()

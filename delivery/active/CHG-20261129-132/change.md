@@ -11,7 +11,7 @@ risk: H
 
 ## Change
 
-原素材与成片的下载体验见 [PRD 第五章 §5.9.6](../../../docs/product/prd/详细文档/第五章_素材生产.md#596-下载中心定位)，统一传输职责见[内容生产设计 §3.6](../../../docs/engineering/specs/内容生产设计.md#36-file_transfer_task)，本机落盘与完整性验收见 [M4-C](../../milestones/M4-content-production.md#6-闭环卡-m4-c下载与发布衔接)。运营文件的位置与历史公开链接沿用 [运营文件与历史公开链接](../../../docs/engineering/specs/内容生产设计.md#64-运营文件与历史公开链接)。发布选图、图片库和模板分别见 PRD 第六章 [§6.5.3](../../../docs/product/prd/详细文档/第六章_发布管理.md#653-选择或制作封面)、[§6.6](../../../docs/product/prd/详细文档/第六章_发布管理.md#66-图片库运营工具) 和 [§6.7](../../../docs/product/prd/详细文档/第六章_发布管理.md#67-封面模板运营工具)。Cloud 承接文件位置和权限、目录查询、缩略图、库登记与原图回收。共享 Vue 同时交付 Web 与桌面入口。发布 Agent 沿用已校验的正式原图授权。
+原素材与成片的下载体验见 [PRD 第五章 §5.9.6](../../../docs/product/modules/production.md#596-下载中心定位)，统一传输职责见[内容生产设计 §3.6](../../../docs/engineering/specs/内容生产设计.md#36-file_transfer_task)，本机落盘与完整性验收见 [M4-C](../../milestones/M4-content-production.md#6-闭环卡-m4-c下载与发布衔接)。运营文件的位置与历史公开链接沿用 [运营文件与历史公开链接](../../../docs/engineering/specs/内容生产设计.md#64-运营文件与历史公开链接)。发布选图、图片库和模板分别见 PRD 第六章 [§6.5.3](../../../docs/product/modules/publishing.md#653-选择或制作封面)、[§6.6](../../../docs/product/modules/publishing.md#66-图片库运营工具) 和 [§6.7](../../../docs/product/modules/publishing.md#67-封面模板运营工具)。Cloud 承接文件位置和权限、目录查询、缩略图、库登记与原图回收。共享 Vue 同时交付 Web 与桌面入口。发布 Agent 沿用已校验的正式原图授权。
 
 实施顺序为文件基础与目录、视频登记及封面归属、缩略图与历史回收。保留历史文件 ID、实际对象位置和已发放公开链接。旧图片库登记按来源与引用核对。
 

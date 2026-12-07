@@ -1,10 +1,5 @@
 #!/usr/bin/env python3
-"""Verify AI entry documents and workspace execution invariants.
-
-This read-only check verifies file presence, navigable references, the selected
-execution snapshot, and configuration agreement. It does not enforce prose,
-section counts, or size limits on the repository entries.
-"""
+"""Verify AI entry documents and workspace execution invariants."""
 
 from __future__ import annotations
 
@@ -28,13 +23,11 @@ CONTEXT_RELATIVE = Path(".ai") / "CURRENT_CONTEXT.md"
 CONTEXT_CHAR_BUDGET = 8000
 CHARS_PER_TOKEN = 2.5
 REPOSITORY_MAP_RELATIVE = Path("config") / "repository-map.yaml"
-SKILLS_DISTRIBUTION_RELATIVE = Path("config") / "skills-distribution.yaml"
 HARDCODED_SIBLING_RE = re.compile(r"\.\./wt-media-(?:cloud|agent|desktop|workspace)\b")
 GOVERNANCE_SCRIPT = "verify_delivery_governance.py"
 
 
 def load_governance_module():
-    """Load the delivery governance script so parsing rules stay in one place."""
     path = Path(__file__).resolve().parent / GOVERNANCE_SCRIPT
     spec = importlib.util.spec_from_file_location("verify_delivery_governance", path)
     if spec is None or spec.loader is None:
@@ -46,7 +39,6 @@ def load_governance_module():
 
 
 def load_workspace_config():
-    """Load the shared configuration reader."""
     path = ROOT / "scripts" / "lib" / "workspace_config.py"
     spec = importlib.util.spec_from_file_location("workspace_config", path)
     if spec is None or spec.loader is None:
@@ -66,7 +58,6 @@ def check_entry_files() -> list[str]:
 
 
 def check_single_snapshot() -> list[str]:
-    """The snapshot must exist exactly once, inside the workspace repository."""
     duplicate = EXECUTION_ROOT / CONTEXT_RELATIVE
     if duplicate.exists():
         return [
@@ -92,11 +83,8 @@ def check_context_budget() -> tuple[list[str], str]:
 
 
 def check_delivery_pointers() -> list[str]:
-    """The snapshot selects one CHG; the LEDGER indexes every active CHG."""
     governance = load_governance_module()
-    context_change = governance.parse_context_change(
-        ROOT / CONTEXT_RELATIVE
-    )
+    context_change = governance.parse_context_change(ROOT / CONTEXT_RELATIVE)
     ledger_changes = governance.parse_ledger_changes(ROOT / "delivery" / "LEDGER.md")
     active_ids = sorted(
         path.parent.name for path in (ROOT / "delivery" / "active").glob("CHG-*/change.md")
@@ -116,102 +104,97 @@ def check_delivery_pointers() -> list[str]:
 
 
 def check_config_agreement() -> tuple[list[str], list[str], dict[str, str]]:
-    """The two configuration files and `skills/` must agree.
-
-    Agreement is required in both directions. A repository missing from the
-    distribution targets would silently never receive its skills, and a target
-    missing from the repository map cannot be recognised as a repository at all
-    unless it declares itself a distribution location.
-    """
+    """Validate `config/repository-map.yaml` and flat `skills/` coverage."""
     errors: list[str] = []
     warnings: list[str] = []
     config = load_workspace_config()
     repository_map = ROOT / REPOSITORY_MAP_RELATIVE
-    skills_distribution = ROOT / SKILLS_DISTRIBUTION_RELATIVE
     try:
+        document = config.read_document(repository_map)
         repositories = config.read_section(repository_map, "repositories")
-        targets = config.read_section(skills_distribution, "targets")
+        tools = config.read_sequence(repository_map, "tools")
     except config.ConfigError as error:
         return [str(error)], warnings, {}
 
+    if not tools:
+        errors.append("config/repository-map.yaml declares no tools")
+
+    distributions = document.get("distributions") or {}
+    if not isinstance(distributions, dict):
+        errors.append("config/repository-map.yaml section 'distributions' must be a mapping")
+        distributions = {}
+
     repository_paths: dict[str, str] = {}
+    all_targets: dict[str, dict[str, object]] = {}
     primary = main_workspace(ROOT)
     for name, settings in sorted(repositories.items()):
         path = settings.get("path")
         if not isinstance(path, str):
             errors.append(
-                f"repository '{name}' declares no path in "
-                f"{REPOSITORY_MAP_RELATIVE.as_posix()}"
+                f"repository '{name}' declares no path in {REPOSITORY_MAP_RELATIVE.as_posix()}"
             )
             continue
         repository_paths[name] = path
-    if not repository_paths:
-        errors.append("config/repository-map.yaml declares no repositories")
-
-    for name, path in sorted(repository_paths.items()):
-        target = targets.get(name)
-        if target is None:
-            errors.append(
-                f"repository '{name}' is missing from config/skills-distribution.yaml targets"
-            )
-        elif target.get("path") != path:
-            errors.append(
-                f"repository '{name}' path disagrees: "
-                f"repository-map '{path}' != skills-distribution '{target.get('path')}'"
-            )
+        all_targets[name] = settings
         if not (primary / path).is_dir():
             warnings.append(f"repository '{name}' path does not resolve here: {path}")
 
-    for name, settings in sorted(targets.items()):
-        kind = settings.get("kind", "repository")
-        if kind not in {"repository", "distribution"}:
-            errors.append(
-                f"target '{name}' has unknown kind '{kind}' in "
-                f"{SKILLS_DISTRIBUTION_RELATIVE.as_posix()}"
-            )
-        elif kind == "repository" and name not in repository_paths:
-            errors.append(
-                f"target '{name}' is kind: repository but is missing from "
-                f"{REPOSITORY_MAP_RELATIVE.as_posix()}"
-            )
+    if not repository_paths:
+        errors.append("config/repository-map.yaml declares no repositories")
 
-    errors.extend(check_group_coverage(targets))
+    for name, settings in sorted(distributions.items()):
+        if not isinstance(settings, dict) or not isinstance(settings.get("path"), str):
+            errors.append(
+                f"distribution '{name}' declares no valid path in {REPOSITORY_MAP_RELATIVE.as_posix()}"
+            )
+            continue
+        if name in all_targets:
+            errors.append(f"duplicate target name in repository-map.yaml: {name}")
+            continue
+        all_targets[name] = settings
+
+    errors.extend(check_skill_coverage(all_targets))
     return errors, warnings, repository_paths
 
 
-def check_group_coverage(targets: dict[str, dict[str, object]]) -> list[str]:
-    """Every `skills/<group>` must be claimed, and every claim must exist.
-
-    A group that no target claims produces skills that are never distributed,
-    which is invisible: sync reports success because it only walks what the
-    configuration lists.
-    """
+def check_skill_coverage(targets: dict[str, dict[str, object]]) -> list[str]:
+    """Every `skills/<name>/SKILL.md` must be claimed, and every named skill must exist."""
     errors: list[str] = []
     skills_root = ROOT / "skills"
     available = (
-        {entry.name for entry in skills_root.iterdir() if entry.is_dir()}
+        {
+            entry.name
+            for entry in skills_root.iterdir()
+            if entry.is_dir() and (entry / "SKILL.md").is_file()
+        }
         if skills_root.is_dir()
         else set()
     )
     claimed: set[str] = set()
+    wildcard = False
     for name, settings in sorted(targets.items()):
-        groups = settings.get("groups")
-        if groups is None:
-            errors.append(f"target '{name}' declares no groups")
+        skills = settings.get("skills")
+        if skills is None:
+            errors.append(f"target '{name}' declares no skills")
             continue
-        if not isinstance(groups, list):
-            errors.append(f"target '{name}' has a malformed groups list")
+        if not isinstance(skills, list) or not skills:
+            errors.append(f"target '{name}' has a malformed skills list")
             continue
-        claimed |= {str(group) for group in groups}
-    for group in sorted(available - claimed):
-        errors.append(f"skill group 'skills/{group}' is not claimed by any distribution target")
-    for group in sorted(claimed - available):
-        errors.append(f"distribution targets claim a missing skill group: skills/{group}")
+        for item in skills:
+            skill_name = str(item)
+            if skill_name == "*":
+                wildcard = True
+            else:
+                claimed.add(skill_name)
+    for missing in sorted(claimed - available):
+        errors.append(f"distribution targets claim a missing skill: skills/{missing}")
+    if not wildcard:
+        for unclaimed in sorted(available - claimed):
+            errors.append(f"skill 'skills/{unclaimed}' is not claimed by any distribution target")
     return errors
 
 
 def running_repositories(repository_paths: dict[str, str]) -> dict[str, str]:
-    """Repositories that must carry the four entry files, i.e. all but the workspace."""
     return {
         name: path
         for name, path in repository_paths.items()
@@ -222,22 +205,13 @@ def running_repositories(repository_paths: dict[str, str]) -> dict[str, str]:
 def check_repo_entry_files(
     repository_paths: dict[str, str],
 ) -> tuple[list[str], list[str]]:
-    """Every running repository carries all four entry files, non-empty.
-
-    A repository whose directory is not next to this one is skipped with a
-    warning rather than an error: the check must survive a checkout that does
-    not include the sibling repositories. That skip is a WARN, so a genuinely
-    absent directory never reads as a pass.
-    """
     errors: list[str] = []
     warnings: list[str] = []
     primary = main_workspace(ROOT)
     for name, path in sorted(running_repositories(repository_paths).items()):
         repo = primary / path
         if not repo.is_dir():
-            warnings.append(
-                f"{name}: repository not present at {path}, entry files not checked"
-            )
+            warnings.append(f"{name}: repository not present at {path}, entry files not checked")
             continue
         for filename in RUNNING_REPO_ENTRY_FILES:
             target = repo / filename
@@ -249,7 +223,6 @@ def check_repo_entry_files(
 
 
 def check_entry_navigation(repository_paths: dict[str, str]) -> list[str]:
-    """Entries must lead to local rules and maps without fixing their prose shape."""
     errors: list[str] = []
     primary = main_workspace(ROOT)
     locations = {"workspace": ROOT}
@@ -260,8 +233,10 @@ def check_entry_navigation(repository_paths: dict[str, str]) -> list[str]:
     for name, repo in sorted(locations.items()):
         if not repo.is_dir():
             continue
-        references = ("AGENT-INDEX.md",) if name == "workspace" else (
-            "AGENT-INDEX.md", "DIRECTORY_MAP.md"
+        references = (
+            ("AGENT-INDEX.md",)
+            if name == "workspace"
+            else ("AGENT-INDEX.md", "DIRECTORY_MAP.md")
         )
         for filename in ENTRY_PAGES:
             source = repo / filename

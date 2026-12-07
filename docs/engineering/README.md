@@ -1,21 +1,17 @@
 <!-- governance: class=stable default_load=task -->
 
-# Engineering Documents
+# 工程文档入口
 
-Current effective engineering facts live here.
+本目录维护当前有效的全局架构与复杂模块工程设计，只回答 **How & Where（系统如何分层协作、复杂技术状态机如何实现）**，不存放排期路线图、临时计划或开发过程记录。
 
-Rules:
+## 目录结构
 
-- Engineering design used for implementation must reference this directory.
-- Long-lived engineering specs may live under `specs`.
-- Temporary execution state belongs in `.ai/WORK_STATE.md` (optional, gitignored). A CHG's formal record is `../delivery/active/<change-id>/change.md`, with `evidence/` only when needed; do not place plans or progress in this directory.
-- Do not change engineering conclusions as part of delivery bookkeeping.
+- **全局架构（`architecture/`）**：跨四仓长期不变的拓扑、职责边界与通信底座
+  - [全局运行架构与跨端通信规约](architecture/system-architecture.md)：四仓职责红线、三类通信模型、存储分工、会话/Agent Token 安全与并发恢复。
+  - [Web 与 Desktop 共源双模前端架构](architecture/frontend-dual-runtime.md)：`wt-media-cloud/web` 单一 Vue 源码双应用装配、Runtime 桥接与构建契约。
+- **专题工程设计（[specs/](specs/README.md)）**：仅针对涉及跨端状态协同、复杂并发调度或特殊存储机制的模块按需建立（常规单仓 CRUD 不建 Spec）。
 
-## 技术设计写作要求
+## 写作与维护铁律
 
-- **结论先行。** 先说明采用什么设计，再按「整体架构 → 服务交互 → 核心模型 → 必要接口细节 → 技术验证」展开，让读者先理解系统如何协作，再查看局部实现。
-- **同一主题集中维护。** 优先合并相关设计；只有职责或维护边界明确不同才拆分文档，避免理解一项能力需要反复跳转。
-- **详略随复杂度决定。** 简单设计直接说明，复杂交互、状态和并发关系用图表表达；不机械套用全部章节，也不在图表后重复完整流程。
-- **引用已有定义。** PRD 中的业务规则、Contract 中的协议和 ADR 中的决策只引用，Spec 说明如何实现及必要约束，不复制维护另一套定义。
-- **原位整合有效结论。** 已确认的新设计融入所属章节，删除被替代的旧方案和重复解释，不持续追加补丁或保留讨论过程。
-- **设计与执行记录分开。** 技术验证说明要证明什么、如何验证及通过条件；开发计划、任务排期、实施过程和测试流水账放在 Delivery 或相应执行记录中，不写入 Engineering Spec。
+1. **结论先行，原位更新**：直接写当前生效的设计结论，新变更原位融入对应小节并删除被替代的旧描述，严禁在文末追加 `（CHGxxx 补充）` 补丁或保留过渡期迁移步骤。
+2. **三写三禁写**：全局架构只写四仓边界、跨端通信与安全底座；严禁复制单仓内部目录树（归各运行仓 `AGENT-INDEX.md`）、严禁写 AI/Skills 研发流程（归 [通用规范](../standards/README.md)）、严禁复述 PRD 业务规则或代码级接口全集。

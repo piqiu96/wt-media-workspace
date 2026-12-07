@@ -7,7 +7,7 @@
 - Cloud publish/service/service.go创建校验、execution.go执行/核验、Vue eligibility.js等仍限制baidu；Agent bootstrap/app.py仅注册BaiduPublisher/BaiduPublicationChecker，publication_check runner也限制百度。已有B站身份识别不能证明发布可用。
 - publication.openapi.yaml的Content仍强制百度50字、竖封面和单一声明，人工结果ID仍为纯数字；新增B站必须同步提供方/消费者，不能只增加下拉选项或全局放宽校验。
 - 2026-11-26只读开发库：operator01对应user3，B站4账号中2个已识别、启用且上次检查normal，分属2个Profile；另2个未识别无Profile。实施前实读UID/权益/登录，旧normal不是本轮可发布证明。已有账号足够作为优先候选，无需用户重新提供密码。
-- 发布流程与内容确认见 [PRD 第六章](../../../docs/product/prd/详细文档/第六章_发布管理.md)，百度与 B 站的字段、封面位置、声明及旧客户端兼容边界见[发布工程设计的 CHG130 平台规则](../../../docs/engineering/specs/publishing-management.md#chg130-平台规则与兼容扩展)。M6、M7、发布计划里程碑和 Cloud 原型仍用于核对流程。此前投稿页调查记录了标题、简介、标签、分区、封面、声明与商业推广，仅反映当时页面；当前字段须用本人 Profile 复核，结果须以本次精确稿件、公开作品及系统回链验收。
+- 发布流程与内容确认见 [PRD 第六章](../../../docs/product/modules/publishing.md)，百度与 B 站的字段、封面位置、声明及旧客户端兼容边界见[发布工程设计的 CHG130 平台规则](../../../docs/engineering/specs/publishing-management.md#chg130-平台规则与兼容扩展)。M6、M7、发布计划里程碑和 Cloud 原型仍用于核对流程。此前投稿页调查记录了标题、简介、标签、分区、封面、声明与商业推广，仅反映当时页面；当前字段须用本人 Profile 复核，结果须以本次精确稿件、公开作品及系统回链验收。
 - 官方资料：[创作公约](https://member.bilibili.com/platform/convention/)、[社区官方声明公告](https://www.bilibili.com/opus/840812291428450327)、[创作中心官方批量投稿说明](https://www.bilibili.com/opus/613666645246871059)。公告有历史日期，仅支持“声明须匹配内容、标签/分区独立、稿件独立”等原则；当前限制以真实账号当前投稿页与平台反馈核验，不把活动限定规则当全站规则。
 
 ## 业务与页面设计

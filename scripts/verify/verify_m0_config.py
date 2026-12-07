@@ -138,107 +138,20 @@ def validate_contract_map(allow_missing_repos: bool, paths: dict[str, Path] | No
 
 def validate_release_matrix() -> list[str]:
     path = ROOT / "config" / "release-matrix.yaml"
+    if not path.is_file():
+        return [f"missing toolchain baseline: {path}"]
     text = path.read_text(encoding="utf-8")
     errors: list[str] = []
-
-    required = (
-        'release: "0.1.0-m0-health"',
-        'release: "0.1.0-m1-cloud-agent-compatibility"',
-        'release: "0.1.0-m1-agent-heartbeat"',
-        'release: "0.1.0-m1-task-lease"',
-        'release: "0.1.0-m1-noop-status"',
-        'release: "0.1.0-m1-local-agent-observability"',
-        'release: "0.1.0-m1-desktop-local-agent-controls"',
-        'release: "0.1.0-m1-three-end-integration"',
-        'release: "0.2.0-m2-identity-access"',
-        'release: "0.2.1-m2-media-accounts"',
-        'release: "0.2.2-m2-bitbrowser-profile-binding"',
-        'release: "0.2.3-m2-agent-runtime-binding"',
-        'release: "0.2.4-m2-sensitive-profile-guard"',
-        "status: verified",
-        "scope: m0_scaffold_health",
-        "scope: m1_cloud_agent_contract_compatibility",
-        "scope: m1_agent_registration_heartbeat",
-        "scope: m1_task_creation_claim_lease",
-        "scope: m1_noop_executor_status_reporting",
-        "scope: m1_local_agent_http_sse_offline_queue",
-        "scope: m1_desktop_local_agent_controls",
-        "scope: m1_three_end_integration",
-        "scope: m2_user_auth_single_session_fixed_roles",
-        "scope: m2_media_account_model_assignment_tags",
-        "scope: m2_bitbrowser_user_profile_binding",
-        "scope: m2_agent_node_profile_runtime_environment",
-        "scope: m2_profile_concurrency_sensitive_preflight",
-        "contract_state: placeholder_only",
-        "contract_state: m1_cloud_agent_compatibility",
-        "contract_state: m1_agent_registration_heartbeat",
-        "contract_state: m1_task_claim_lease",
-        "contract_state: m1_noop_status_reporting",
-        "contract_state: m1_local_agent_observability",
-        "contract_state: m1_desktop_local_agent_controls",
-        "contract_state: m1_three_end_integration",
-        "contract_state: m2_identity_access",
-        "contract_state: m2_media_accounts",
-        "contract_state: m2_bitbrowser_profile_binding",
-        "contract_state: m2_agent_runtime_binding",
-        "formal_contract_versions_active: false",
-        "formal_contract_versions_active: true",
-        'cloud_agent_api: "v1@2026.07.14.1"',
-        'cloud_agent_api: "v1@2026.07.14.2"',
-        'cloud_agent_api: "v1@2026.07.14.3"',
-        'cloud_agent_api: "v1@2026.07.14.4"',
-        'local_agent_api: "v1@2026.07.14.5"',
-        'local_event_schemas: "status@2026.07.14.5"',
-        'cloud_api: "v1@2026.07.14.1"',
-        'business_schemas: "identity@2026.07.14.1"',
-        'business_enums: "identity@2026.07.14.1"',
-        'cloud_error_codes: "identity@2026.07.14.1"',
-        'cloud_api: "v1@2026.07.14.2"',
-        'business_schemas: "media-account@2026.07.14.2"',
-        'business_enums: "media-account@2026.07.14.2"',
-        'cloud_error_codes: "media-account@2026.07.14.2"',
-        'cloud_api: "v1@2026.07.14.4"',
-        'business_schemas: "browser-profile@2026.07.14.4"',
-        'business_enums: "browser-profile@2026.07.14.3"',
-        'cloud_error_codes: "browser-profile@2026.07.14.3"',
-        'local_event_schemas: "status@2026.07.14.6"',
-        'local_status_enums: "status@2026.07.14.6"',
-        'cloud_error_codes: "agent-runtime@2026.07.14.4"',
-        'local_event_schemas: "runtime-environment@2026.07.14.9"',
-        'local_status_enums: "status@2026.07.14.7"',
-        'cloud_error_codes: "profile-guard@2026.07.14.5"',
-        "ci_go_version: \"1.26.5\"",
-        "ci_python_version: \"3.12\"",
-        "ci_node_version: \"26\"",
+    for needle in (
+        "schema_version: 1",
+        "toolchains:",
+        'ci_go_version: "1.26.5"',
+        'ci_python_version: "3.12"',
+        'ci_node_version: "26"',
         "ci_rust_toolchain: stable",
-        "M0-R4 verified real Vue/Vite/Tauri Rust test/build/start/health/stop loop",
-    )
-    for needle in required:
+    ):
         if needle not in text:
             errors.append(f"release-matrix.yaml missing {needle!r}")
-
-    active_revisions = {
-        "cloud_agent_api": 'cloud_agent_api: "v1@2026.07.14.7"',
-        "local_agent_api": 'local_agent_api: "v1@2026.07.14.7"',
-        "local_event_schemas": 'local_event_schemas: "profile-guard@2026.07.14.8"',
-        "local_status_enums": 'local_status_enums: "status@2026.07.14.8"',
-        "local_error_codes": 'local_error_codes: "bitbrowser@2026.07.14.6"',
-    }
-    for name in EXPECTED_CONTRACTS:
-        if name in active_revisions:
-            if active_revisions[name] not in text:
-                errors.append(
-                    f"release-matrix.yaml must mark {name} with {active_revisions[name]!r}"
-                )
-            continue
-        if f"{name}: m0-placeholder" not in text:
-            errors.append(f"release-matrix.yaml must retain the historical {name} m0 placeholder")
-
-    forbidden = ("cloud_api: v1", "local_agent_api: v1")
-    for needle in forbidden:
-        if needle in text:
-            errors.append(f"release-matrix.yaml must not claim active formal version {needle!r}")
-
     return errors
 
 

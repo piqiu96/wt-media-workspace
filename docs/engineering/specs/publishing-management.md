@@ -2,9 +2,9 @@
 
 **发布管理继续使用现有 Cloud、Local Agent 和 Desktop。Cloud 管任务、作品事实和执行授权，Agent 操作浏览器，Desktop 连接本机能力。业务表按模块保存，文件仍由现有文件服务管理。**
 
-**本设计待实施。** 用户流程和操作规则见 [PRD 第六章](../../product/prd/详细文档/第六章_发布管理.md)，页面走查见[发布批次场景](https://github.com/piqiu96/wt-media-cloud/blob/main/web/example/README.md#发布批次)。本文定义职责、并发和故障处理建议；数据库迁移与接口契约由提供方维护。
+**本设计待实施。** 用户流程和操作规则见 [PRD 第六章](../../product/modules/publishing.md)，页面走查见[发布批次场景](https://github.com/piqiu96/wt-media-cloud/blob/main/web/example/README.md#发布批次)。本文定义职责、并发和故障处理建议；数据库迁移与接口契约由提供方维护。
 
-依赖：[系统架构](../architecture/社媒运营平台工程架构与分层设计_V1.md)、[社媒账号](social-accounts.md)、[窗口和代理执行](../architecture/社媒运营平台模块分界分层和通信规约.md#窗口和代理执行)、[内容生产](内容生产设计.md#35-composite_output)、[用户会话与 Agent Token](../architecture/社媒运营平台模块分界分层和通信规约.md#191-用户会话与-agent-token)、[契约映射](../../contracts/contract-map.md)。
+依赖：[系统架构](../architecture/system-architecture.md)、[社媒账号](social-accounts.md)、[窗口和代理执行](../architecture/system-architecture.md#窗口和代理执行)、[内容生产](内容生产设计.md#35-composite_output)、[用户会话与 Agent Token](../architecture/system-architecture.md#用户会话与-agent-token)、[契约映射](../../contracts/contract-map.md)。
 
 ## 1. 总体架构
 
@@ -55,7 +55,7 @@ Agent已有文件下载与百度单任务投稿能力；其余平台、真实文
 
 ### 1.3 V1 实施边界
 
-产品范围以 [PRD 平台范围](../../product/prd/详细文档/第六章_发布管理.md)和[批次资源配置](../../product/prd/详细文档/第六章_发布管理.md#632-新建批次)为准。工程实现沿用已有身份与任务边界：
+产品范围以 [PRD 平台范围](../../product/modules/publishing.md)和[批次资源配置](../../product/modules/publishing.md#632-新建批次)为准。工程实现沿用已有身份与任务边界：
 
 - 一个批次只选同一系统用户的本人账号；start从账号事实确定task.operator_id，并与批次本人身份核对。保存候选不建task，领取核对Token/本人账号/Profile；离线不转派，不建设混合归属授权流程。
 - 当前百度账号与待执行任务入口正常展示，不设置百度准备开关。创建任务只保存 pending，不等于授权执行或已接通投稿。其他平台按 PRD 顺序接入；授权及领取必须独立验证执行能力，不能靠隐藏准备入口代替执行校验。
@@ -152,7 +152,7 @@ Playwright 作为 Local Agent 的运行依赖管理，固定经验证且不低�
 
 ### 2.3 计划推进与停止控制
 
-**自动检查、人工恢复、确认继续和批次接管共用一个推进 Service，事务内重检位置和当前事实。** 条件优先级直接遵守 [PRD 6.2.4](../../product/prd/详细文档/第六章_发布管理.md#624-执行与推进计划)。
+**自动检查、人工恢复、确认继续和批次接管共用一个推进 Service，事务内重检位置和当前事实。** 条件优先级直接遵守 [PRD 6.2.4](../../product/modules/publishing.md#624-执行与推进计划)。
 
 ```mermaid
 flowchart TD
@@ -337,7 +337,7 @@ batch保存身份/本人operator/团队/名称/平台/targets_json/config_json/r
 
 Go 发布状态由 `internal/modules/publish/model.Status` 及同包常量维护，其他业务的任务状态留在各自模块，不建立通用 `TaskStatus`。发布业务错误码统一放在 Cloud 的 `internal/shared/errcode/publish.go`，与 `contracts/cloud-error-codes/v1/publish.yaml` 对齐；HTTP 状态使用框架常量。
 
-任务只使用十个状态；这里列出内部代码供迁移和 Contract 对齐，**允许动作以 [PRD 6.4.1](../../product/prd/详细文档/第六章_发布管理.md#641-任务列表) 为准**。
+任务只使用十个状态；这里列出内部代码供迁移和 Contract 对齐，**允许动作以 [PRD 6.4.1](../../product/modules/publishing.md#641-任务列表) 为准**。
 
 | 内部状态 | 页面显示 | 内部状态 | 页面显示 |
 | --- | --- | --- | --- |
@@ -365,7 +365,7 @@ UNIQUE (platform, executing_account_uid)
 
 #### 投稿回执与公开作品
 
-作品公开后由 Cloud `work` 模块保存正式作品事实，并在原发布任务关联 `work_id`；同平台作品 ID唯一，重复核实复用，账号或成片不符则拒绝覆盖。作品管理菜单与发布管理平级，子菜单作品列表，共用Vue归 `web/src/modules/work/`，业务路由 `/work`。只读列表与详情遵循[作品管理产品规则](../../product/prd/详细文档/第七章_作品管理.md)，不额外提供作品新建或结果日志系统。
+作品公开后由 Cloud `work` 模块保存正式作品事实，并在原发布任务关联 `work_id`；同平台作品 ID唯一，重复核实复用，账号或成片不符则拒绝覆盖。作品管理菜单与发布管理平级，子菜单作品列表，共用Vue归 `web/src/modules/work/`，业务路由 `/work`。只读列表与详情遵循[作品管理产品规则](../../product/modules/works.md)，不额外提供作品新建或结果日志系统。
 
 `internal/modules/work/{model,repository,service}` 分别保存作品模型、SQL及权限／事实校验，模块Handler只处理HTTP协议；发布Service调用作品Service，在同一事务内完成原任务修订、原attempt核对、作品去重关联和审计。Repository不得调用其他模块Service。作品记录保留平台、真实作品 ID、公开链接、平台UID、账号／用户／团队／类目、来源任务／尝试／成片、标题、封面、视频摘要、平台实际发布时间及首次核实时间。原attempt输入、原结果与摘要不改写。
 
@@ -489,7 +489,7 @@ M6只开放 `task` 新建续编。增加单调 `revision INTEGER NOT NULL`，接
 
 状态按钮、阻断原因、配置就绪、数量及成功率由同一发布 Service 生成。`allowed_actions/action_blockers` 是读投影，不是独立权限系统；服务端命令再次检查。
 
-统计按 [PRD 6.8.4](../../product/prd/详细文档/第六章_发布管理.md#684-目标进度与结果口径)实现：目标 JSON 在内存逐格合计，任务先按 batch／平台／类目聚合，再组合结果；不展开目标数组后与任务相乘，不用 attempt 计数。公开作品先去重再计入对应任务，独立任务不进入计划汇总。
+统计按 [PRD 6.8.4](../../product/modules/publishing.md#684-目标进度与结果口径)实现：目标 JSON 在内存逐格合计，任务先按 batch／平台／类目聚合，再组合结果；不展开目标数组后与任务相乘，不用 attempt 计数。公开作品先去重再计入对应任务，独立任务不进入计划汇总。
 
 列表先应用权限、筛选与分页，再按页内父 ID 批量聚合，避免逐行请求。详情按需读取批次任务、尝试和审计，不返回全计划所有快照。批次只输出产品要求的发布成功率进度条，派发收口作为控制判断，不制造另一条产品进度。
 
@@ -702,7 +702,7 @@ B 站发布逐条校验用户已确认的标签。仅当本次标签的官方自
 
 管理员只保留基础 Cloud 查看与管理能力，不承担执行。共用 Vue 在 Web 与 Desktop 均关闭其快速发布、复制进入快速发布、续编和本机执行入口，并在流程入口阻止草稿与本机桥调用；不得通过放开 Agent Token 或改用内存草稿补通管理员流程。Cloud 查看与管理按既有权限和业务状态保留，执行命令的服务端校验仍然有效，不新增权限框架。
 
-高级运营的本人／成员任务边界以[PRD 6.8.5](../../product/prd/详细文档/第六章_发布管理.md#685-操作权限与历史保留)为准。执行与重试沿用已有 Service，在读取有权访问的任务后检查当前运营是否为任务执行人，随后复用原有状态、版本及资源校验；不为按钮显隐增加角色中间件或独立授权服务。纯展示限制仅由共用 Vue 处理；详细分工见[前端交互规范 §13.2](../../standards/frontend/前端交互规范.md#132-前后端各自负责什么)。Agent 保留原有本人领取和原现场检查，不因角色边界整理而新增一套本机权限规则。
+高级运营的本人／成员任务边界以[PRD 6.8.5](../../product/modules/publishing.md#685-操作权限与历史保留)为准。执行与重试沿用已有 Service，在读取有权访问的任务后检查当前运营是否为任务执行人，随后复用原有状态、版本及资源校验；不为按钮显隐增加角色中间件或独立授权服务。纯展示限制仅由共用 Vue 处理；详细分工见[前端交互规范 §13.2](../../standards/frontend/interaction-feedback.md#12-动作显隐与禁用四档矩阵)。Agent 保留原有本人领取和原现场检查，不因角色边界整理而新增一套本机权限规则。
 
 ### 5.2 按业务职责组织的命令与查询
 

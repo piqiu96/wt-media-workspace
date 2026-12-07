@@ -1,37 +1,21 @@
 <!-- governance: class=stable default_load=task -->
 
-# Product Documents
+# 产品需求文档入口
 
-Current effective product facts live here.
+本目录维护当前有效的产品业务事实（用户目标、角色权限、核心业务信息项、状态流转与异常边界）。系统技术实现见 [工程文档](../engineering/README.md)，通用视觉与交互规范见 [前端规范](../standards/frontend/README.md)，当前实施进度见 [交付路线图](../../delivery/ROADMAP.md)。
 
-Rules:
+## 文档索引
 
-- Product requirements used for implementation must reference this directory.
-- Do not store implementation plans, handoffs, progress notes, or temporary decisions here.
-- Do not keep a legacy PRD copy outside this tree: the PRD lives under `prd/` below, and the execution root `wt-media/` carries no `docs/` directory of its own.
+- [产品总览与全局业务模型](overview.md)：项目定位、核心业务闭环、三角色模型与全局范围边界。
+- **业务模块规格（`modules/`）**：
+  - [用户与账号管理](modules/account.md)：用户角色、社媒账号矩阵、BitBrowser 窗口与代理管理。
+  - [内容挖掘](modules/discovery.md)：抖音链接解析、关键词搜索与监控策略、自动转素材规则。
+  - [素材生产](modules/production.md)：素材库、多组成片合成策略、任务批次、成片管理与文件下载中心。
+  - [发布管理](modules/publishing.md)：发布计划、批次、单条任务、封面模板与图片库运营工具、公开核实与统计口径。
+  - [作品管理](modules/works.md)：已核实公开作品列表、任务回链及 B 站作品六项指标。
+  - [公开官网与桌面下载](modules/public-site.md)：`/home` 官网、登录页与三平台桌面客户端下载入口。
 
-## Current M3 baseline
+## 维护规则
 
-[PRD 第四章：内容挖掘](prd/详细文档/第四章_内容挖掘.md) 是当前 M3 产品事实源。旧版“内容发现”规则已被其取代，历史由 Git 承担。已确认要求见本章，实施状态与待决细节见 M3 Milestone。
-
-M3 范围内对旧规则的改动（自动转素材、`partial_success`）已回写本章。M3 已完整验收并签收；按 `delivery/milestones/README.md` 的 Milestone-first 规则，稳定产品规则已融合回 PRD 第四章。
-
-## Current M4-M5 baseline
-
-[第五章：素材生产](prd/详细文档/第五章_素材生产.md) 是内容生产与自动生产的正式产品事实源，已按用户确认的内容生产原型合并：多组成片设置、模板参数权限、三种创建来源、统一任务批次、人工再次制作、受权代选材与按素材聚合的成片管理。
-
-Cloud 合成、Agent 下载及共用页面的职责见[内容生产工程设计](../engineering/specs/内容生产设计.md#2-职责边界)。从[原型场景导航](https://github.com/piqiu96/wt-media-cloud/blob/main/web/example/README.md#场景导航)走查页面体验，交付状态以 Delivery 为准。
-
-## 发布管理与运营工具
-
-[第七章：作品管理](prd/详细文档/第七章_作品管理.md)与发布管理平级，下面设置作品列表；保存可信公开作品，供任务关联和成功统计共用。审核中稿件继续在发布管理处理。
-
-[第六章：发布管理](prd/详细文档/第六章_发布管理.md)是计划、批次、任务、发布内容、图片库与封面模板的正式产品事实源，按已确认设计和原型流程重新组织为用户任务闭环。图片库和封面模板的菜单归属仍为运营工具。
-
-互动管理和独立数据统计已退出当前交付范围，待产品原型和交互重新设计后再评估准入。发布任务结果、目标进度与成功率仍归发布管理，已确认的 B 站作品指标归作品管理。
-
-[PRD 总纲](prd/社媒运营平台_产品需求说明书_V1.md)只保留模块摘要；最终页面体验以 Cloud 原型为准；本 PRD 只维护业务流程、规则、边界和状态动作，不另立 Design 文档。产品规则定稿不代表正式生成、资源或平台发布服务已经实施或验收，具体以 Delivery 为准。
-
-## Public site
-
-[公开官网与桌面下载](prd/详细文档/首页官网.md)定义 `/home`、共享登录页与三平台安装包入口。部署见[运行与部署导航](../devops/README.md)，清单生成见[发布工具](../../scripts/release/README.md)。
+1. **一域一档，原位更新**：需求变更直接融入所属模块文档对应小节，删除被替代的旧规则，不在文末堆叠日期补丁。
+2. **与原型和代码分工**：本文档必须明确业务信息项与状态枚举全集，但不重复描述简单页面布局或数据库物理类型；0$\rightarrow$1 新模块体验在 Cloud `web/example/proto/` 孵化，正式上线后以 `web/src/` 正式页面为准。

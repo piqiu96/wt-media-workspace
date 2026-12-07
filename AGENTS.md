@@ -2,54 +2,24 @@
 
 ## 项目定位
 
-WT Media Workspace 是多工程系统的研发控制中心（Engineering Control Plane），负责系统级产品、架构、跨仓协议、技术决策、Delivery 和 AI 协作。
+`wt-media-workspace` 是四仓系统（`Workspace + Cloud + Agent + Desktop`）的研发控制面，负责产品、架构、跨仓契约、规范、Skills 源与交付编排；不存放运行时业务代码，也不成为运行仓编译或运行依赖。关联工程物理路径唯一从 `config/repository-map.yaml` 读取。
 
-本仓保存研发知识和交付状态，不承载业务运行时代码，也不成为运行时依赖。
+## 入口三级分流与接单约定（严禁小事大办）
 
-## 关联工程
+收到任务后先判级（详细规则见 `AGENT-INDEX.md` 与 `docs/standards/workflow/delivery-workflow.md`）：
 
-| 工程 | 主要职责 |
-| --- | --- |
-| `wt-media-cloud` | 业务事实、Backend、Cloud Runtime，以及 Cloud / Desktop 共用的 Vue 业务源码 |
-| `wt-media-agent` | 运营电脑上的本地执行、浏览器自动化和本地资源操作 |
-| `wt-media-desktop` | Tauri Runtime、系统桥、Local Agent Sidecar 和安装包 |
+| 级别 | 适用场景 | 执行方式与接单入口 |
+| :--- | :--- | :--- |
+| **L0 快路径** | 单仓小 Bug、文案/样式微调、局部重构（不改契约与业务状态） | **禁止预读** `ROADMAP / Milestone / PRD`，不建 CHG；直接进目标仓改代码跑单测，或接收 `按 .ai/WORK_STATE.md 执行`（配合 `flow-debug` / `flow-execute`） |
+| **L1 常规 CHG** | 已有模块功能增强、跨仓字段调整 | 单文件 `delivery/active/<CHG>/change.md`；接收 `执行 <CHG-ID>`（`flow-plan` $\rightarrow$ `flow-execute` $\rightarrow$ `flow-walkthrough` $\rightarrow$ `flow-review` $\rightarrow$ `flow-govern`） |
+| **L2 完整特性 / 大架构重构** | 0$\rightarrow$1 新模块、复杂跨端协同或底层大重构 | `flow-design`（或 ADR）定稿 $\rightarrow$ 薄 `Milestone` 拆多个单文件 `CHG` 依次闭环 $\rightarrow$ 完结退场 |
 
-工程路径由 `config/repository-map.yaml` 统一维护。找不到工程时核对配置，不猜测路径。
+首次进入具体运行仓修改时，先读该仓根目录的 `AGENT-INDEX.md`（目标位置不明再读 `DIRECTORY_MAP.md`）。
 
-详细 Ownership 以 `AGENT-INDEX.md` 和目标仓规则为准。
+## 核心目录速查
 
-## 任务执行
-
-开始任务时先读 `AGENT-INDEX.md`；需要当前交付状态时先看 `delivery/LEDGER.md` 与 `delivery/active/` 选定 CHG，再运行 `python3 scripts/wt.py chg resume <CHG>` 生成并读取 `.ai/CURRENT_CONTEXT.md`。没有 Active CHG 时不需要该快照。
-
-根据任务选择执行方式：
-
-| 类型 | 使用场景 |
-| --- | --- |
-| Milestone | 阶段目标和 CHG 规划，不直接作为代码实施单元 |
-| CHG | 中大型功能、跨仓、Architecture 或 Contract 变化 |
-| 单仓任务 | 范围明确且不涉及跨仓、Architecture 或 Contract 变化 |
-| 分析 / 小修改 | 调研、定位、文档、小 Bug 等，可直接处理 |
-
-涉及具体工程时，读取目标仓的 `CLAUDE.md` 和 `AGENT-INDEX.md`；目标位置不明确时再读取 `DIRECTORY_MAP.md`，然后进入相关代码和测试。
-
-## 相关文档
-
-| 内容 | 位置 |
-| --- | --- |
-| 产品 | `docs/product/` |
-| 架构与专题工程设计 | `docs/engineering/` |
-| 研发、设计与产品实践规范 | `docs/standards/` |
-| 跨仓协议 | `docs/contracts/` |
-| 技术决策 | `docs/decisions/` |
-| 文档树分类、索引与校验 | `docs/README.md` |
-| 脚本用途与落位规则 | `scripts/README.md` |
-| Milestone / CHG / 交付状态 | `delivery/` |
-| 当前执行快照 | `.ai/CURRENT_CONTEXT.md`（生成，勿手改） |
-
-## 相关约束
-
-- 运行时代码只修改在所属工程，不复制目标工程的本仓规则到 Workspace。
-- 按任务渐进加载上下文，不默认扫描全量代码、`delivery/completed/`、历史材料或全量 Skills。
-- CHG 只执行已确认范围；发现跨仓 Contract、Architecture 或 Ownership 变化时回到 Workspace 更新定义。
-- 不建立第二套 Delivery、任务状态或临时 context。
+- 产品事实：`docs/product/`（`overview.md` + `modules/*.md`）
+- 工程与契约：`docs/engineering/`（`architecture/` + `specs/`）、`docs/contracts/`、`docs/decisions/`
+- 通用与前端规范：`docs/standards/`（`workflow/`、`coding/`、`frontend/` 三张速查卡）
+- 交付脚手架：`delivery/ROADMAP.md`、`delivery/milestones/`（完结退场）、`delivery/active/`（合入清理）
+- 标准 Skills 源：`skills/`（`flow-*` 通用研发流 8 项 + `wt-*` 项目专属 2 项）

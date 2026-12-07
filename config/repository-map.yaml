@@ -1,15 +1,37 @@
 schema_version: 1
 
-# Related repositories, keyed by the target names used in
-# config/skills-distribution.yaml. Paths are relative to this repository.
-# `scripts/verify/verify_ai_workspace.py` requires the two files to agree, in both
-# directions, for every target declared as `kind: repository`.
+# Single source of truth for sibling repository paths and skill distribution.
+# `scripts/lib/worktrees.py` and `scripts/sync_skills.py` both read this file.
+# `"*"` distributes every skill directory under `skills/`.
+
+tools:
+  - codex
+  - claude
+
 repositories:
-  cloud:
-    path: ../wt-media-cloud
-  agent:
-    path: ../wt-media-agent
-  desktop:
-    path: ../wt-media-desktop
   workspace:
     path: ../wt-media-workspace
+    skills:
+      - "*"
+  cloud:
+    path: ../wt-media-cloud
+    skills:
+      - flow-debug
+      - flow-review
+      - wt-cloud-slice-video
+  agent:
+    path: ../wt-media-agent
+    skills:
+      - flow-debug
+      - flow-review
+  desktop:
+    path: ../wt-media-desktop
+    skills:
+      - flow-debug
+      - flow-review
+
+distributions:
+  root:
+    path: ..
+    skills:
+      - "*"

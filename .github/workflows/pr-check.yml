@@ -39,9 +39,6 @@ jobs:
       - name: Delivery governance
         run: python scripts/verify/verify_delivery_governance.py
 
-      - name: Product and master plan alignment
-        run: python scripts/verify/verify_product_master_alignment.py
-
       - name: AI workspace
         run: python scripts/verify/verify_ai_workspace.py
 

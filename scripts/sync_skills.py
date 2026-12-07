@@ -1,25 +1,26 @@
 #!/usr/bin/env python3
 """Sync WT Media skill source files into generated tool directories.
 
-The distribution targets are declared in `config/skills-distribution.yaml` and
-read from there; this script holds no copy of that list. The implementation is
-deliberately conservative: unknown files in generated directories stop sync
-instead of being overwritten.
+The distribution targets and skill selections are declared in
+`config/repository-map.yaml`; this script holds no copy of that list. Unknown
+hand-written files in generated directories stop sync instead of being
+overwritten; pass `--prune` to remove stale generated skill directories.
 """
 
 from __future__ import annotations
 
 import argparse
 import importlib.util
-import sys
 import shutil
+import sys
 from dataclasses import dataclass
 from pathlib import Path
 
 
 ROOT = Path(__file__).resolve().parents[1]
-CONFIG_PATH = ROOT / "config" / "skills-distribution.yaml"
+CONFIG_PATH = ROOT / "config" / "repository-map.yaml"
 SKILLS_ROOT = ROOT / "skills"
+GENERATED_MARKER = "<!-- GENERATED FILE - DO NOT EDIT DIRECTLY -->"
 
 
 def load_shared_library(name: str):
@@ -38,13 +39,7 @@ workspace_config = load_shared_library("workspace_config")
 
 
 def execution_root(workspace: Path) -> Path:
-    """Resolve the shared cross-repo root from a normal checkout or worktree.
-
-    Detection is repository-based, not snapshot-based: the outer root is the
-    directory that holds the governance repository alongside the runtime
-    repositories. It deliberately does not probe for `.ai/`, which lives
-    inside the workspace repository and is not a property of the outer root.
-    """
+    """Resolve the shared cross-repo root from a normal checkout or worktree."""
     for candidate in (workspace.parent, *workspace.parents):
         if (candidate / "wt-media-workspace").is_dir() and (
             candidate / "wt-media-cloud"
@@ -60,20 +55,12 @@ WORKSPACE_ROOT = execution_root(ROOT)
 class Target:
     name: str
     path: Path
-    groups: tuple[str, ...]
+    skills: tuple[str, ...]
     kind: str = "repository"
 
 
 def resolve_target_path(declared: str, workspace_root: Path) -> Path:
-    """Resolve a declared target path to an absolute directory.
-
-    A declared path is written relative to the workspace repository's parent, so
-    `../wt-media-cloud` names the sibling repository and `..` names the
-    execution root itself. The path is re-anchored to the execution root rather
-    than joined literally, because a linked worktree sits in a different
-    directory than the repository it checks out: joining `../x` to the worktree
-    directory would leave the cross-repo workspace entirely.
-    """
+    """Resolve a declared target path relative to the execution root."""
     declared_path = Path(declared)
     if declared_path.is_absolute():
         raise workspace_config.ConfigError(
@@ -85,31 +72,52 @@ def resolve_target_path(declared: str, workspace_root: Path) -> Path:
     return workspace_root.joinpath(*parts)
 
 
+def available_skills(skills_root: Path | None = None) -> list[str]:
+    root = SKILLS_ROOT if skills_root is None else skills_root
+    if not root.is_dir():
+        return []
+    return sorted(
+        entry.name
+        for entry in root.iterdir()
+        if entry.is_dir() and (entry / "SKILL.md").is_file()
+    )
+
+
 def load_targets(
     config_path: Path, workspace_root: Path
 ) -> tuple[dict[str, Target], tuple[str, ...]]:
-    """Build the distribution targets and tools from the configuration file."""
+    """Build the distribution targets and tools from `repository-map.yaml`."""
+    document = workspace_config.read_document(config_path)
     targets: dict[str, Target] = {}
-    for name, settings in workspace_config.read_section(config_path, "targets").items():
-        declared = settings.get("path")
-        groups = settings.get("groups")
-        kind = settings.get("kind", "repository")
-        if not isinstance(declared, str):
-            raise workspace_config.ConfigError(f"{config_path}: target '{name}' has no path")
-        if not isinstance(groups, list) or not groups:
-            raise workspace_config.ConfigError(
-                f"{config_path}: target '{name}' declares no groups"
+    for section, kind in (("repositories", "repository"), ("distributions", "distribution")):
+        entries = document.get(section)
+        if entries is None:
+            if section == "repositories":
+                raise workspace_config.ConfigError(f"{config_path}: missing section: repositories")
+            continue
+        if not isinstance(entries, dict):
+            raise workspace_config.ConfigError(f"{config_path}: section '{section}' must be a mapping")
+        for name, settings in entries.items():
+            if not isinstance(settings, dict):
+                raise workspace_config.ConfigError(
+                    f"{config_path}: entry '{name}' in section '{section}' must be a mapping"
+                )
+            if name in targets:
+                raise workspace_config.ConfigError(f"{config_path}: duplicate target name: {name}")
+            declared = settings.get("path")
+            skills = settings.get("skills")
+            if not isinstance(declared, str):
+                raise workspace_config.ConfigError(f"{config_path}: target '{name}' has no path")
+            if skills is None or not isinstance(skills, list) or not skills:
+                raise workspace_config.ConfigError(
+                    f"{config_path}: target '{name}' declares no skills"
+                )
+            targets[name] = Target(
+                name=name,
+                path=resolve_target_path(declared, workspace_root),
+                skills=tuple(str(item) for item in skills),
+                kind=kind,
             )
-        if kind not in {"repository", "distribution"}:
-            raise workspace_config.ConfigError(
-                f"{config_path}: target '{name}' has unknown kind: {kind}"
-            )
-        targets[name] = Target(
-            name=name,
-            path=resolve_target_path(declared, workspace_root),
-            groups=tuple(str(group) for group in groups),
-            kind=str(kind),
-        )
     if not targets:
         raise workspace_config.ConfigError(f"{config_path}: no targets declared")
     return targets, tuple(workspace_config.read_sequence(config_path, "tools"))
@@ -118,19 +126,30 @@ def load_targets(
 TARGETS, TOOLS = load_targets(CONFIG_PATH, WORKSPACE_ROOT)
 
 
-def skill_sources(groups: tuple[str, ...]) -> dict[str, Path]:
-    """Return every file in each skill directory, keyed by skill-relative path."""
+def expand_skill_names(selected: tuple[str, ...], skills_root: Path | None = None) -> list[str]:
+    all_names = available_skills(skills_root)
+    expanded: list[str] = []
+    for item in selected:
+        if item == "*":
+            for name in all_names:
+                if name not in expanded:
+                    expanded.append(name)
+        elif item not in expanded:
+            expanded.append(item)
+    return expanded
+
+
+def skill_sources(selected: tuple[str, ...], skills_root: Path | None = None) -> dict[str, Path]:
+    """Return every file in each selected skill directory, keyed by skill-relative path."""
+    root = SKILLS_ROOT if skills_root is None else skills_root
     sources: dict[str, Path] = {}
-    for group in groups:
-        group_dir = SKILLS_ROOT / group
-        if not group_dir.exists():
+    for name in expand_skill_names(selected, root):
+        skill_dir = root / name
+        if not skill_dir.is_dir() or not (skill_dir / "SKILL.md").is_file():
             continue
-        for skill_dir in sorted(group_dir.iterdir()):
-            if not skill_dir.is_dir() or not (skill_dir / "SKILL.md").is_file():
-                continue
-            for source in sorted(path for path in skill_dir.rglob("*") if path.is_file()):
-                relative = source.relative_to(skill_dir).as_posix()
-                sources[f"{skill_dir.name}/{relative}"] = source
+        for source in sorted(path for path in skill_dir.rglob("*") if path.is_file()):
+            relative = source.relative_to(skill_dir).as_posix()
+            sources[f"{skill_dir.name}/{relative}"] = source
     return sources
 
 
@@ -152,16 +171,13 @@ def generated_text(source: Path) -> str:
             end = -1
         if end > 0:
             header = [
-                "<!-- GENERATED FILE - DO NOT EDIT DIRECTLY -->",
+                GENERATED_MARKER,
                 f"<!-- Source: {source_label} -->",
                 "",
             ]
             lines = lines[: end + 1] + header + lines[end + 1 :]
             return "\n".join(lines) + "\n"
-    return (
-        "<!-- GENERATED FILE - DO NOT EDIT DIRECTLY -->\n"
-        f"<!-- Source: {source_label} -->\n\n{text}"
-    )
+    return f"{GENERATED_MARKER}\n<!-- Source: {source_label} -->\n\n{text}"
 
 
 def expected_skill_dirs(sources: dict[str, Path]) -> set[str]:
@@ -172,7 +188,8 @@ def unknown_entries(target_dir: Path, expected: set[str]) -> list[Path]:
     if not target_dir.exists():
         return []
     return [
-        entry for entry in sorted(target_dir.iterdir())
+        entry
+        for entry in sorted(target_dir.iterdir())
         if entry.name != ".gitkeep" and entry.name not in expected
     ]
 
@@ -181,16 +198,24 @@ def unknown_skill_files(target_dir: Path, expected: set[str]) -> list[Path]:
     if not target_dir.exists():
         return []
     return [
-        path for path in sorted(target_dir.rglob("*"))
+        path
+        for path in sorted(target_dir.rglob("*"))
         if path.is_file()
         and path.name != ".gitkeep"
         and path.relative_to(target_dir).as_posix() not in expected
     ]
 
 
+def is_generated_skill_dir(entry: Path) -> bool:
+    skill_md = entry / "SKILL.md"
+    return entry.is_dir() and skill_md.is_file() and GENERATED_MARKER in skill_md.read_text(
+        encoding="utf-8"
+    )
+
+
 def check_target(target: Target, tool: str) -> list[str]:
     errors: list[str] = []
-    sources = skill_sources(target.groups)
+    sources = skill_sources(target.skills)
     target_dir = target_tool_dir(target, tool)
     for entry in unknown_entries(target_dir, expected_skill_dirs(sources)):
         errors.append(f"{target.name}/{tool}: unknown generated entry {entry}")
@@ -211,10 +236,15 @@ def check_target(target: Target, tool: str) -> list[str]:
     return errors
 
 
-def sync_target(target: Target, tool: str) -> None:
-    sources = skill_sources(target.groups)
+def sync_target(target: Target, tool: str, prune: bool = False) -> None:
+    sources = skill_sources(target.skills)
     target_dir = target_tool_dir(target, tool)
     expected_dirs = expected_skill_dirs(sources)
+    if prune and target_dir.is_dir():
+        for entry in unknown_entries(target_dir, expected_dirs):
+            if is_generated_skill_dir(entry):
+                shutil.rmtree(entry)
+
     unknown = unknown_entries(target_dir, expected_dirs)
     unknown_files = unknown_skill_files(target_dir, set(sources))
     if unknown or unknown_files:
@@ -239,12 +269,6 @@ def selected_targets(name: str | None) -> list[Target]:
 
 
 def unresolved_targets(targets: list[Target]) -> list[str]:
-    """Report targets whose directory does not exist.
-
-    Writing would otherwise create a tool directory inside a repository that is
-    not checked out here, which is how a stale list of targets silently produces
-    skill copies nothing can load.
-    """
     return [
         f"{target.name}: target directory does not exist: {target.path}"
         for target in targets
@@ -257,6 +281,11 @@ def main() -> int:
     parser.add_argument("command", choices=["check", "diff", "sync"])
     parser.add_argument("--repo", choices=sorted(TARGETS), default=None)
     parser.add_argument("--tool", choices=TOOLS, default=None)
+    parser.add_argument(
+        "--prune",
+        action="store_true",
+        help="remove stale previously-generated skill directories before syncing",
+    )
     args = parser.parse_args()
 
     tools = (args.tool,) if args.tool else TOOLS
@@ -282,7 +311,7 @@ def main() -> int:
 
     for target in targets:
         for tool in tools:
-            sync_target(target, tool)
+            sync_target(target, tool, prune=args.prune)
             print(f"synced {target.name}/{tool}")
     return 0
 

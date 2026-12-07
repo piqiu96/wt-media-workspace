@@ -5,13 +5,7 @@ from pathlib import Path
 
 
 ROOT = Path(__file__).resolve().parents[1]
-SKILL = (
-    ROOT
-    / "skills"
-    / "common"
-    / "environment-bring-up"
-    / "SKILL.md"
-)
+SKILL = ROOT / "skills" / "wt-env-up" / "SKILL.md"
 
 
 class EnvironmentBringUpSkillTests(unittest.TestCase):
@@ -19,32 +13,17 @@ class EnvironmentBringUpSkillTests(unittest.TestCase):
     def setUpClass(cls) -> None:
         cls.text = SKILL.read_text(encoding="utf-8")
 
-    def test_force_restart_required(self) -> None:
-        self.assertIn("Force-stop stale processes", self.text)
-        self.assertIn("Kill any running Cloud", self.text)
-        self.assertIn("NOT fresh just because", self.text)
+    def test_requires_single_fixed_dsn_and_freshness_gate(self) -> None:
+        self.assertIn("wt_media_cloud", self.text)
+        self.assertIn("Freshness Gate", self.text)
+        self.assertIn("bin/control.sh", self.text)
 
-    def test_rebuild_from_latest_source(self) -> None:
-        self.assertIn("Rebuild from latest source", self.text)
-        self.assertIn("migrations", self.text)
-        self.assertIn("cargo tauri build --bundles dmg", self.text)
-
-    def test_freshness_gate(self) -> None:
-        self.assertIn("Freshness gate", self.text)
-        self.assertIn("Do not proceed with a stale Cloud or Agent", self.text)
-
-    def test_login_smoke_gate(self) -> None:
-        self.assertIn("Login smoke", self.text)
+    def test_documents_packaged_desktop_origin_and_login_patterns(self) -> None:
+        self.assertIn("get_public_config", self.text)
+        self.assertIn("cloud.base_url", self.text)
         self.assertIn("replace_existing: true", self.text)
-        self.assertIn("errcode 0", self.text)
-
-    def test_no_partial_pass(self) -> None:
-        self.assertIn("no partial-pass shortcut", self.text)
-        self.assertIn("Never declare the environment ready", self.text)
-
-    def test_evidence_and_boundaries(self) -> None:
-        self.assertIn("Record the bring-up run", self.text)
-        self.assertIn("does not perform product acceptance", self.text)
+        self.assertIn("11001", self.text)
+        self.assertIn("20010", self.text)
 
 
 if __name__ == "__main__":

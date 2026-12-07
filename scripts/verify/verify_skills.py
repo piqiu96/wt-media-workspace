@@ -75,7 +75,7 @@ def package_file_errors(path: Path, rel: Path) -> list[str]:
 
 def main(root: Path = ROOT) -> int:
     errors: list[str] = []
-    skill_files = sorted((root / "skills").glob("*/*/SKILL.md"))
+    skill_files = sorted((root / "skills").glob("*/SKILL.md"))
     if not skill_files:
         errors.append("no skill source files found")
 

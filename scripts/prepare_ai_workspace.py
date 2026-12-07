@@ -22,7 +22,7 @@ from scripts.lib.worktrees import (
     require_repo, writer,
 )
 
-EXECUTION_SKILL = "executing-wt-media-change"
+EXECUTION_SKILL = "flow-execute"
 
 
 @dataclass(frozen=True)
@@ -66,7 +66,7 @@ def generated_skill_text(source: Path, workspace_repo: Path) -> str:
 
 
 def write_execution_skill(workspace_root: Path, workspace_repo: Path) -> Path:
-    source = workspace_repo / "skills" / "workspace" / EXECUTION_SKILL / "SKILL.md"
+    source = workspace_repo / "skills" / EXECUTION_SKILL / "SKILL.md"
     if not source.is_file():
         raise FileNotFoundError(f"execution skill source not found: {source}")
 

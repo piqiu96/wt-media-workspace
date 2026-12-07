@@ -52,11 +52,10 @@ class DocsCheckTests(unittest.TestCase):
 - [Contracts](contracts/README.md)
 - [Decisions](decisions/README.md)
 - [DevOps](devops/README.md)
-- [Reference](reference/README.md)
 """)
         for directory in (
             "docs/product", "docs/engineering", "docs/standards",
-            "docs/contracts", "docs/decisions", "docs/devops", "docs/reference",
+            "docs/contracts", "docs/decisions", "docs/devops",
         ):
             self.write(f"{directory}/README.md", STABLE + "\n# Index\n")
         self.write("docs/engineering/specs/README.md", INDEX + """
@@ -223,7 +222,7 @@ class DocsCheckTests(unittest.TestCase):
         )
 
     def test_index_may_be_excluded_from_default_load(self) -> None:
-        self.write("docs/reference/README.md", NEVER_INDEX + "\n# Reference\n")
+        self.write("docs/devops/README.md", NEVER_INDEX + "\n# DevOps\n")
         self.assertEqual(self.check(), [])
 
     def test_broken_link_in_non_index_current_document_is_reported(self) -> None:

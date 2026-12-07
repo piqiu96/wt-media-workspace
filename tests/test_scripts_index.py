@@ -45,7 +45,8 @@ class ScriptsIndexTests(unittest.TestCase):
             "scripts/lib/change_metadata.py",
             "scripts/lib/workspace_config.py",
             "scripts/verify/verify-control.sh",
-            "scripts/verify/verify_m0_local.sh",
+            "scripts/verify/verify_ai_workspace.py",
+            "scripts/verify/verify_skills.py",
         ):
             self.assertIn(relative, text)
 

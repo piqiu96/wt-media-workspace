@@ -103,13 +103,24 @@ class WTCLITests(unittest.TestCase):
         )
         return dep_id
 
+    def test_start_defaults_to_existing_checkout_without_worktree(self) -> None:
+        change = read_change(self.change())
+        self.commit(self.root)
+        self.git(self.root, "push", "origin", "main")
+        with patch("scripts.chg.start.prepare_workspace") as prepare:
+            with contextlib.redirect_stdout(io.StringIO()):
+                cmd_start(change, root=self.root)
+        self.assertEqual(self.git(self.root, "branch", "--show-current"), "main")
+        self.assertFalse((self.root.parent / ".worktrees").exists())
+        prepare.assert_called_once_with(workspace_repo=self.root, change_id=change.change_id)
+
     def test_start_creates_branch_after_preflight(self) -> None:
         change = read_change(self.change())
         sha = self.commit(self.root)
         self.git(self.root, "push", "origin", "main")
         with patch("scripts.chg.start.prepare_workspace") as prepare:
             with contextlib.redirect_stdout(io.StringIO()):
-                cmd_start(change, root=self.root)
+                cmd_start(change, root=self.root, worktree=True)
         task = self.root.resolve().parent / ".worktrees" / change.change_id / self.root.name
         self.assertEqual(self.git(self.root, "branch", "--show-current"), "main")
         self.assertEqual(self.git(task, "rev-parse", "HEAD"), sha)
@@ -121,7 +132,7 @@ class WTCLITests(unittest.TestCase):
         self.git(self.root, "push", "origin", "main")
         output = io.StringIO()
         with contextlib.redirect_stdout(output):
-            cmd_start(change, plan=True, root=self.root)
+            cmd_start(change, plan=True, root=self.root, worktree=True)
         text = output.getvalue()
         self.assertIn("Recommended verification: wt chg verify", text)
         self.assertIn("scenarios: repo", text)
@@ -149,7 +160,7 @@ class WTCLITests(unittest.TestCase):
         self.git(self.root, "push", "origin", "main")
         change = read_change(self.change())
         with self.assertRaisesRegex(WTError, "absent on .*origin/main"):
-            cmd_start(change, root=self.root)
+            cmd_start(change, root=self.root, worktree=True)
         self.assertEqual(self.git(self.root, "branch", "--show-current"), "main")
 
     def test_dependency_commit_only_on_local_main_blocks(self) -> None:
@@ -178,7 +189,7 @@ class WTCLITests(unittest.TestCase):
         self.git(self.root, "push", "origin", "main")
         output = io.StringIO()
         with contextlib.redirect_stdout(output):
-            cmd_start(change, plan=True, root=self.root)
+            cmd_start(change, plan=True, root=self.root, worktree=True)
         self.assertIn(f"from {sha}", output.getvalue())
         self.assertEqual(self.git(self.cloud, "rev-parse", "refs/remotes/origin/main"), sha)
         self.assertEqual(self.git(self.cloud, "rev-parse", "refs/heads/main"), previous)
@@ -266,7 +277,7 @@ class WTCLITests(unittest.TestCase):
                 cmd_verify(change, plan=False, root=existing_checkout, existing_checkout=True)
                 self.assertEqual((existing_checkout / "verify-ran").read_text(), "")
             with patch("scripts.chg.start.prepare_workspace"):
-                cmd_start(change, root=self.root)
+                cmd_start(change, root=self.root, worktree=True)
             cmd_verify(change, plan=False, root=self.root)
         task = self.root.parent / ".worktrees" / change.change_id / self.root.name
         self.assertEqual((task / "verify-ran").read_text(), "")
@@ -320,7 +331,7 @@ class WTCLITests(unittest.TestCase):
         self.commit(self.root)
         self.git(self.root, "push", "origin", "main")
         with patch("scripts.chg.start.prepare_workspace"), contextlib.redirect_stdout(io.StringIO()):
-            cmd_start(change, root=self.root)
+            cmd_start(change, root=self.root, worktree=True)
         task = repositories(self.root, change.change_id)["wt-media-workspace"]
         for repo in (self.root, task):
             for plan in (True, False):

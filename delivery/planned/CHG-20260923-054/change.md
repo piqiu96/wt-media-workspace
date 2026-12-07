@@ -4,7 +4,7 @@
 - Level: S
 - 锚点：`delivery/milestones/M3-content-discovery-v2.md` §2.1；验收登记 `delivery/completed/CHG-20260916-052/evidence/m3-e3-acceptance-20260923/`
 - 日期：2026-09-23
-- 基线：`docs/product/prd/详细文档/第四章_内容挖掘.md`；[Cloud 内容发现](../../../docs/engineering/architecture/社媒运营平台模块分界分层和通信规约.md#cloud-owned-内部执行)
+- 基线：`docs/product/modules/discovery.md`；[Cloud 内容发现](../../../docs/engineering/architecture/system-architecture.md#cloud-owned-内部执行)
 - 当前仓库：`wt-media-cloud` 为主；`wt-media-workspace`（验收脚本与治理记录）为辅。
 - 未激活：本草案按用户 2026-09-23 裁定登记——「缺陷移入 planned，另立后续 CHG」。缺陷由本 CHG 独立处理。
 

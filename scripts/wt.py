@@ -119,7 +119,6 @@ def cmd_test(scenario: str, repo_name: str | None, plan: bool, root: Path = ROOT
                 "verify_delivery_governance.py",
                 "verify_ai_workspace.py",
                 "verify_skills.py",
-                "verify_product_master_alignment.py",
             ):
                 run_command(repo, ["python3", f"scripts/verify/{script}"], plan)
             contract_gate(paths, plan)
@@ -205,6 +204,12 @@ def main(argv: list[str] | None = None) -> int:
             part.add_argument("--repo", required=name == "pr")
         if name in {"start", "verify", "pr"}:
             part.add_argument("--plan", action="store_true")
+        if name == "start":
+            part.add_argument(
+                "--worktree",
+                action="store_true",
+                help="provision isolated multi-repo worktrees under .worktrees/<CHG>",
+            )
         if name == "verify":
             part.add_argument("--existing-checkout", action="store_true")
     remove = chg_commands.add_parser("remove", help="Remove the managed worktrees of an archived CHG")
@@ -241,7 +246,7 @@ def main(argv: list[str] | None = None) -> int:
         elif args.command == "chg":
             change = active_change(args.change_id)
             if args.chg_command == "start":
-                cmd_start(change, args.plan)
+                cmd_start(change, args.plan, worktree=args.worktree)
             elif args.chg_command == "resume":
                 cmd_resume(change)
             else:

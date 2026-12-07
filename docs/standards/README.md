@@ -1,20 +1,21 @@
 <!-- governance: class=stable default_load=task -->
 
-# 实践规范
+# 通用实践规范入口
 
-这里收录研发、设计和产品实践规范。按任务选择相关文档，不要求每次全部阅读。树级分类、标记与校验规则见 [docs/README.md](../README.md)。
+本目录维护跨模块复用的流程、编码与前端可执行规范（仅存当前有效的 `Do / Don't` 与速查表，按当前任务所属环节按需加载，禁止全量预读）。
 
-- [文档与知识事实治理规范](文档与知识事实治理规范.md)：文档分类、事实归属、冲突裁定、生命周期、历史处置和关闭检查。
-- [代码演进评估规范](代码演进评估规范.md)：修改代码时，检查当前事实、重复定义、增量复杂度、代码注释规则和治理范围。
-- [PRD 写作规范与 AI 编写指引](<PRD 写作规范与 AI 编写指引.md>)：新增、修改和重构 PRD 时，按信息关系组织内容，选用适当的图表与文字，删除重复解释。
+## 1. 协作与交付纪律（规划、写文档、收口治理时读）
 
-## 前端规范
+- [文档与知识事实治理规范](workflow/doc-governance.md)：五类静态事实与两类施工单归属、原型“转正即退役”制、收口 10 秒字段回写判定、图表优先写作法。
+- [多仓轻量研发交付工作流](workflow/delivery-workflow.md)：L0/L1/L2 入口分流闸、`change.md` / `.ai/WORK_STATE.md` 跨模型交接、主从双槽并行与发布冻结解耦。
 
-前端规范集中在 [frontend/](frontend/README.md)，分「基础规范 + 细则规范」两层，同一件事只有一个地方给最终答案。
+## 2. 编码与审查红线（写代码、独立 Code Review 时读）
 
-- [前端架构与视觉规范](frontend/前端架构与视觉规范.md)｜基础：前端技术架构、Design Token、组件实现与样式边界。
-- [前端交互规范](frontend/前端交互规范.md)｜基础：点击、关闭、提交、确认、Loading 与反馈行为的事实源。
-- [AdminUI 页面规范](frontend/AdminUI页面规范.md)｜细则：后台页面信息架构与页面模式的事实源。
-- [用户反馈规范](frontend/用户反馈规范.md)｜细则：Toast / Dialog / Alert 的组件入口、选型与生命周期。
+- [编码质量与演进红线](coding/code-quality.md)：单一事实源、中文 Why 注释纪律、反过度抽象、错误与外部副作用保守边界、真实测试底线。
 
-新任务先读 [frontend/README.md](frontend/README.md) 的分工说明，再按需读具体规范。
+## 3. 前端 UI 与交互速查卡（仅画原型、改 Vue 页面、UI 走查时读）
+
+详见 [前端规范索引](frontend/README.md)：
+- [视觉与样式规范](frontend/visual-tokens.md)（Token、五层样式复用、`shared/ui` 清单与按钮/状态色）
+- [后台页面布局规范](frontend/page-layout.md)（列表骨架、表格列与内联开关、Dialog/Drawer/独立页容器选型）
+- [交互行为与反馈规范](frontend/interaction-feedback.md)（标准动词、权限显隐、10s 静默刷新、异步/批量与五类反馈）

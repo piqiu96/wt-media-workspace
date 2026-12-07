@@ -5,13 +5,7 @@ from pathlib import Path
 
 
 ROOT = Path(__file__).resolve().parents[1]
-SKILL = (
-    ROOT
-    / "skills"
-    / "workspace"
-    / "executing-wt-media-change"
-    / "SKILL.md"
-)
+SKILL = ROOT / "skills" / "flow-execute" / "SKILL.md"
 
 
 class ExecutingWtMediaChangeSkillTests(unittest.TestCase):
@@ -19,24 +13,18 @@ class ExecutingWtMediaChangeSkillTests(unittest.TestCase):
     def setUpClass(cls) -> None:
         cls.text = SKILL.read_text(encoding="utf-8")
 
-    def test_start_gate_requires_synchronized_active_context(self) -> None:
-        self.assertIn("CURRENT_CONTEXT", self.text)
-        self.assertIn("delivery/LEDGER.md", self.text)
-        self.assertIn("delivery/active", self.text)
+    def test_supports_change_md_and_work_state_handoff(self) -> None:
+        self.assertIn("delivery/active/<CHG>/change.md", self.text)
+        self.assertIn(".ai/WORK_STATE.md", self.text)
+        self.assertIn("config/repository-map.yaml", self.text)
 
-    def test_start_gate_requires_business_closure_reference(self) -> None:
-        self.assertIn("Milestone", self.text)
-        self.assertIn("closure", self.text.lower())
-        self.assertIn("user-visible vertical result", self.text)
-
-    def test_real_effect_acceptance_cannot_be_replaced_by_code_presence(self) -> None:
-        self.assertIn("external side effect", self.text)
-        self.assertIn("read-back", self.text)
-        self.assertIn("Code presence", self.text)
-
-    def test_design_drift_returns_to_planning_skill(self) -> None:
-        self.assertIn("planning-wt-media-delivery", self.text)
-        self.assertIn("multiple independent closures", self.text)
+    def test_enforces_contract_provider_consumer_tdd_and_doc_freeze(self) -> None:
+        self.assertIn("Contract -> Provider -> Consumer", self.text)
+        self.assertIn("Red", self.text)
+        self.assertIn("Green", self.text)
+        self.assertIn("flow-plan", self.text)
+        self.assertIn("flow-walkthrough", self.text)
+        self.assertIn("flow-review", self.text)
 
 
 if __name__ == "__main__":

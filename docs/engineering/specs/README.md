@@ -1,24 +1,13 @@
 <!-- governance: class=index default_load=task -->
 
-# Engineering Specs
+# 专题工程设计（Engineering Specs）
 
-Long-lived engineering specs belong here only when they describe current system design.
+本目录仅维护**复杂跨端业务模块或核心技术子系统的当前有效工程设计**（数据库模型、并发调度、状态机与异常恢复）。常规单仓 CRUD 模块无需在此创建文档；排期计划与执行过程归 `delivery/`，不进入本目录。
 
-Do not place implementation plans, progress notes, session handoffs, or temporary code-delivery records in this directory. A CHG's formal record is `delivery/active/<change-id>/change.md`; use optional `.ai/WORK_STATE.md` for temporary execution state and add `evidence/` only when needed.
+本文件为唯一索引，目录下每个 `*.md` 均须在下方登记：
 
-This file is the index. Every other `*.md` in this directory must be listed below; keep the list complete when a spec is added or removed.
+- [发布管理与运营工具工程设计](publishing-management.md)：六表与三端职责、正式创建、浏览器发布、计划推进、AI 生成与文件引用保护。
+- [社媒账号：数据、接口与本机执行](social-accounts.md)：矩阵维护、人工登录识别、Cookie 明细、写前保护与单表 JSON 接入批次；共享窗口与代理执行边界见 [窗口和代理执行](../architecture/system-architecture.md#窗口和代理执行)。
+- [Cloud 内容生产工程设计](内容生产设计.md)：Cloud Scheduler / Worker / FFmpeg、对象存储与恢复，以及多组任务、统一批次、表／接口收敛与并发边界。
 
-## Governance and delivery designs
-
-- [WT Media 多仓研发交付与发布治理方案 V1](wt-engineering-delivery-governance.md)：Quick Task、跨仓 CHG、Worktree、Codex App/CLI、批量调度、Merge-CHG、Release 的目标架构与验收边界。文中未实现的命令和能力均标记为目标设计。
-- [WT Media 四仓治理清障与演进路线图 V1](repository-governance-roadmap.md)：先清障、再恢复基础运转、随后系统审计和工程化/LOOP 演进的优先级，Workspace + Cloud 优先、Agent + Desktop 后续同步。
-
-## Current capability designs
-
-- [发布管理与运营工具工程设计](publishing-management.md)：六表与三端职责、正式创建、浏览器发布、计划推进、生成与文件引用保护；三项产品范围选择集中标记待裁定，不代表能力已经实现。
-
-- [社媒账号：数据、接口与本机执行](social-accounts.md)：矩阵维护、人工登录识别、CK 明细、写前保护与单表 JSON 接入批次。
-
-- 窗口与代理的事实归属、本机执行及恢复见 [窗口和代理执行](../architecture/社媒运营平台模块分界分层和通信规约.md#窗口和代理执行)，角色、同步与批量操作见 PRD 第三章 [§3.4](../../product/prd/详细文档/第三章_用户与账号管理.md#34-browser-profile-管理) 与 [§3.5](../../product/prd/详细文档/第三章_用户与账号管理.md#35-代理管理)。
-- [M4-M5 Cloud 内容生产工程设计](内容生产设计.md)：Cloud Scheduler / Worker / FFmpeg、对象存储与恢复，以及多组任务、统一批次、表／接口收敛和 MySQL 并发替换边界；区分现有实现与待实施目标。
-- [Web / Desktop 前端架构与视觉体系基线](../../standards/frontend/前端架构与视觉规范.md)：一套 Vue 源码两种运行模式、仓库与目录职责、开发与构建命令、多仓库版本锁定，以及 Design Token、组件库边界、页面模板与 UI Review 清单。
+前端双模运行架构见 [Web 与 Desktop 共源双模前端架构](../architecture/frontend-dual-runtime.md)，视觉 Token 与页面交互见 [前端规范](../../standards/frontend/README.md)。

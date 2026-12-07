@@ -59,11 +59,11 @@ class PrepareAiWorkspaceTests(unittest.TestCase):
             encoding="utf-8",
         )
 
-        skill = self.workspace / "skills" / "workspace" / "executing-wt-media-change" / "SKILL.md"
+        skill = self.workspace / "skills" / "flow-execute" / "SKILL.md"
         skill.parent.mkdir(parents=True, exist_ok=True)
         skill.write_text(
             "---\n"
-            "name: executing-wt-media-change\n"
+            "name: flow-execute\n"
             "description: test skill\n"
             "---\n\n"
             "# Test Skill\n",
@@ -111,7 +111,7 @@ class PrepareAiWorkspaceTests(unittest.TestCase):
             self.outer
             / ".agents"
             / "skills"
-            / "executing-wt-media-change"
+            / "flow-execute"
             / "SKILL.md"
         )
         text = context.read_text(encoding="utf-8")

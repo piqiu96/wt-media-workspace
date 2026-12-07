@@ -187,7 +187,7 @@ class ManagedWTTests(unittest.TestCase):
             remote_bases[name] = self.publish_main_update(name)
             self.assertEqual(self.git(repo, "rev-parse", "refs/remotes/origin/main"), local_bases[name])
 
-        output = self.cli("chg", "start", change_id, "--plan")
+        output = self.cli("chg", "start", change_id, "--worktree", "--plan")
 
         self.assertFalse((self.root / ".wt").exists())
         self.assertFalse((self.project / ".worktrees").exists())
@@ -209,7 +209,7 @@ class ManagedWTTests(unittest.TestCase):
             remote_bases[name] = self.publish_main_update(name)
             self.assertEqual(self.git(repo, "rev-parse", "refs/remotes/origin/main"), local_bases[name])
 
-        self.cli("chg", "start", change_id)
+        self.cli("chg", "start", change_id, "--worktree")
 
         receipt = self.root / ".wt" / "worktrees" / f"{change_id}.json"
         rows = json.loads(receipt.read_text())["repositories"]
@@ -228,7 +228,7 @@ class ManagedWTTests(unittest.TestCase):
         self.git(cloud, "remote", "set-url", "origin", str(self.project / "missing-remote.git"))
         self.assertEqual(self.git(cloud, "rev-parse", "origin/main"), self.git(cloud, "rev-parse", "main"))
 
-        output = self.cli("chg", "start", change_id, success=False)
+        output = self.cli("chg", "start", change_id, "--worktree", success=False)
 
         self.assertIn(str(cloud), output)
         self.assertIn("git fetch", output)
@@ -251,7 +251,7 @@ class ManagedWTTests(unittest.TestCase):
         remote = self.project / f"{NAMES[0]}.git"
         self.git(self.root, "config", f"url.{remote}.insteadOf", url)
         self.git(self.root, "remote", "set-url", "origin", url)
-        self.cli("chg", "start", change_id)
+        self.cli("chg", "start", change_id, "--worktree")
         workspace = self.task(change_id)
         (workspace / "pilot.txt").write_text("pilot")
         self.assertIn("uncommitted", preview(False))
@@ -320,8 +320,8 @@ else:
             self.git(repo, "config", f"url.{remote}.insteadOf", url)
             self.git(repo, "remote", "set-url", "origin", url)
             remotes[name] = remote
-        self.cli("chg", "start", change_id, "--plan")
-        self.cli("chg", "start", change_id)
+        self.cli("chg", "start", change_id, "--worktree", "--plan")
+        self.cli("chg", "start", change_id, "--worktree")
         workspace = self.task(change_id)
         cloud = self.task(change_id, NAMES[1])
         self.cli("session", "start", change_id, "--prompt", "pilot")
@@ -422,16 +422,16 @@ if "worktree" in args and "add" in args and {str(cloud)!r} in args:
     sys.exit("injected second repository failure")
 os.execv({git!r}, [{git!r}, *args])
 """)
-        self.assertIn("second repository failure", self.cli("chg", "start", change_id, success=False))
+        self.assertIn("second repository failure", self.cli("chg", "start", change_id, "--worktree", success=False))
         shim.unlink()
         self.assertTrue(self.task(change_id).is_dir())
         self.assertFalse(self.task(change_id, NAMES[1]).exists())
         (cloud / "remote-update").touch()
         self.commit(cloud)
         self.git(cloud, "remote", "set-url", "origin", str(self.project / "missing-remote.git"))
-        self.cli("chg", "start", change_id)
+        self.cli("chg", "start", change_id, "--worktree")
         self.assertEqual(self.git(self.task(change_id, NAMES[1]), "rev-parse", "HEAD"), base)
-        self.assertIn("existing worktrees verified", self.cli("chg", "start", change_id))
+        self.assertIn("existing worktrees verified", self.cli("chg", "start", change_id, "--worktree"))
         self.assertEqual(self.git(self.root, "branch", "--show-current"), "main")
         self.shim("codex", CODEX)
         self.cli("session", "start", change_id, "--prompt", "start")
@@ -443,8 +443,8 @@ os.execv({git!r}, [{git!r}, *args])
         record = self.record(change_id)
         record.write_text(record.read_text().replace('"wt-media-workspace", "wt-media-cloud"', '"wt-media-cloud"'))
         self.commit(self.root)
-        self.cli("chg", "start", change_id, "--repo", "cloud", usage_error=True)
-        self.cli("chg", "start", change_id)
+        self.cli("chg", "start", change_id, "--worktree", "--repo", "cloud", usage_error=True)
+        self.cli("chg", "start", change_id, "--worktree")
         workspace = self.task(change_id)
         cloud = self.task(change_id, NAMES[1])
         self.assertEqual(set(workspace.parent.iterdir()), {workspace, cloud})
@@ -497,16 +497,16 @@ if "worktree" in args and "add" in args and {str(cloud)!r} in args:
         time.sleep(0.02)
 os.execv({git!r}, [{git!r}, *args])
 """)
-        process = self.launch("chg", "start", change_id)
+        process = self.launch("chg", "start", change_id, "--worktree")
         try:
             self.wait_for(started)
             process.kill()
-            self.assertIn("active WT writer", self.cli("chg", "start", change_id, success=False))
+            self.assertIn("active WT writer", self.cli("chg", "start", change_id, "--worktree", success=False))
         finally:
             release.touch()
         process.communicate(timeout=12)
         shim.unlink()
-        self.assertIn("reconciled", self.cli("chg", "start", change_id))
+        self.assertIn("reconciled", self.cli("chg", "start", change_id, "--worktree"))
         self.assertIn("trees=ready", self.cli("status"))
 
     def test_initializing_git_registration_recovers_missing_checkout_data(self):
@@ -532,20 +532,20 @@ if "worktree" in args and "add" in args and {str(task)!r} in args:
     sys.exit("injected initializing registration")
 os.execv({git!r}, [{git!r}, *args])
 """)
-                self.assertIn("injected initializing registration", self.cli("chg", "start", change_id, success=False))
+                self.assertIn("injected initializing registration", self.cli("chg", "start", change_id, "--worktree", success=False))
                 shim.unlink()
-                self.cli("chg", "start", change_id)
+                self.cli("chg", "start", change_id, "--worktree")
                 self.assertEqual((task / "tracked").read_text(), "baseline")
 
     def test_ref_path_and_head_conflicts_refuse_plan_and_execution(self):
         change_id = IDS[0]
         self.git(self.project / NAMES[1], "branch", f"chg/{change_id}")
-        self.assertIn("branch or registered path conflict", self.cli("chg", "start", change_id, "--plan", success=False))
+        self.assertIn("branch or registered path conflict", self.cli("chg", "start", change_id, "--worktree", "--plan", success=False))
         self.git(self.project / NAMES[1], "branch", "-d", f"chg/{change_id}")
         self.task(change_id).parent.mkdir(parents=True)
-        self.assertIn("unowned task directory", self.cli("chg", "start", change_id, success=False))
+        self.assertIn("unowned task directory", self.cli("chg", "start", change_id, "--worktree", success=False))
         self.task(change_id).parent.rmdir()
-        self.cli("chg", "start", change_id)
+        self.cli("chg", "start", change_id, "--worktree")
         manifest = self.root / ".wt" / "worktrees" / f"{change_id}.json"
         data = json.loads(manifest.read_text())
         cloud = data["repositories"][NAMES[1]]
@@ -578,7 +578,7 @@ os.execv({git!r}, [{git!r}, *args])
         with (self.root / ".gitignore").open("a") as patterns:
             patterns.write((SOURCE / ".gitignore").read_text() + "\n.env\n")
         self.commit(self.root)
-        self.cli("chg", "start", change_id)
+        self.cli("chg", "start", change_id, "--worktree")
         self.assertIn("still active", self.cli("chg", "remove", change_id, "--plan", success=False))
         archive = self.root / "delivery" / "completed" / change_id / "change.md"
         archive.parent.mkdir(parents=True)
@@ -657,7 +657,7 @@ os.execv({git!r}, [{git!r}, *args])
     def test_two_processes_limit_and_killed_parent_unknown_exit_then_resume(self):
         self.shim("codex", CODEX)
         for change_id in IDS:
-            self.cli("chg", "start", change_id)
+            self.cli("chg", "start", change_id, "--worktree")
         first, second = IDS[:2]
         processes = [self.launch("session", "start", change_id, "--prompt", "hold") for change_id in (first, second)]
         for change_id in (first, second):
@@ -682,7 +682,7 @@ os.execv({git!r}, [{git!r}, *args])
     def test_attempts_app_handoff_and_queue_do_not_imply_delivery(self):
         self.shim("codex", CODEX)
         change_id = IDS[0]
-        self.cli("chg", "start", change_id)
+        self.cli("chg", "start", change_id, "--worktree")
         output = self.cli("session", "start", change_id, "--prompt", "fail", success=False)
         sid = output.split("Codex thread: ")[1].splitlines()[0]
         self.assertIn("exit=9", self.cli("session", "status", change_id))
@@ -695,7 +695,7 @@ os.execv({git!r}, [{git!r}, *args])
         status = self.cli("status", "--change", change_id)
         self.assertIn("queued=True; reply=False; turn=unknown; exit=0", status)
         self.assertIn("delivery: IMPLEMENTING", status)
-        self.cli("chg", "start", IDS[1])
+        self.cli("chg", "start", IDS[1], "--worktree")
         self.assertIn("its Workspace worktree", self.cli("session", "release", change_id, workspace=self.task(IDS[1]),
                                                        success=False))
         self.cli("session", "release", change_id)
@@ -709,7 +709,7 @@ os.execv({git!r}, [{git!r}, *args])
     def test_unknown_launch_recovery_requires_native_workspace_identity(self):
         self.shim("codex", CODEX)
         change_id = IDS[0]
-        self.cli("chg", "start", change_id)
+        self.cli("chg", "start", change_id, "--worktree")
         attempt = self.root / ".wt" / "attempts" / change_id / "0000.json"
         write_receipt(attempt, {"queued": True, "exit_code": -9, "execution_id": "interrupted"})
         self.assertIn("use wt session recover", self.cli("session", "start", change_id, "--prompt", "check", success=False))
@@ -745,7 +745,7 @@ os.execv({git!r}, [{git!r}, *args])
     @unittest.skipUnless(os.environ.get("WT_RUN_NATIVE_ACCEPTANCE") == "1", "requires real Codex service")
     def test_native_two_task_acceptance(self):
         for change_id in IDS[:2]:
-            self.cli("chg", "start", change_id)
+            self.cli("chg", "start", change_id, "--worktree")
         processes = [
             self.launch("session", "start", change_id, "--prompt",
                         f"Do only this non-production test. Create WT-ACCEPTANCE.txt in your current Workspace "

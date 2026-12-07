@@ -119,20 +119,14 @@ class WorkspaceConfigTests(unittest.TestCase):
 
     def test_the_repository_configuration_files_parse(self) -> None:
         """Guard against the reader drifting from the files it exists to read."""
-        config = REPO_ROOT / "config"
-        repositories = self.module.read_section(
-            config / "repository-map.yaml", "repositories"
-        )
-        targets = self.module.read_section(config / "skills-distribution.yaml", "targets")
+        config = REPO_ROOT / "config" / "repository-map.yaml"
+        repositories = self.module.read_section(config, "repositories")
+        distributions = self.module.read_section(config, "distributions")
 
         self.assertIn("cloud", repositories)
-        self.assertEqual(
-            sorted(repositories), sorted(name for name in targets if name != "root")
-        )
-        self.assertEqual(
-            self.module.read_sequence(config / "skills-distribution.yaml", "tools"),
-            ["codex", "claude"],
-        )
+        self.assertIn("workspace", repositories)
+        self.assertIn("root", distributions)
+        self.assertEqual(self.module.read_sequence(config, "tools"), ["codex", "claude"])
 
 
 if __name__ == "__main__":
