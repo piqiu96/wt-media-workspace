@@ -6,4 +6,4 @@ Completed or superseded slices leave this index after their remaining work has a
 
 | Change | Title | Status | Current Repository |
 |---|---|---|---|
-| *(当前无活跃 CHG)* | — | — | — |
+| CHG-20261208-001 | 发布批次与计划精简重构（软预占、零套娃配置与渐进计划） | IMPLEMENTING | wt-media-cloud |

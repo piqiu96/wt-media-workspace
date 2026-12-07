@@ -8,7 +8,7 @@
 
 | Milestone | 状态 | 当前关联活跃 CHG | 目标摘要 |
 | :--- | :--- | :--- | :--- |
-| [M-operations-loop 发布精简、作品升级、互动与复刻闭环](M-operations-loop.md) | `PLANNED` | 无（待激活切片 1） | 4 个有序 CHG 切片：发布云端重构 → 定时/手动兜底与作品衰减升级 → 互动管理 0→1 → 爆款复刻 |
+| [M-operations-loop 发布精简、作品升级、互动与复刻闭环](M-operations-loop.md) | `IN_PROGRESS` | [CHG-20261208-001](../active/CHG-20261208-001/change.md) | 4 个有序 CHG 切片：发布云端重构 → 定时/手动兜底与作品衰减升级 → 互动管理 0→1 → 爆款复刻 |
 
 ## Milestone 维护与退场铁律
 

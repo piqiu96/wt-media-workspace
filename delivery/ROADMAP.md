@@ -16,7 +16,7 @@
 
 活跃交付项见 [`delivery/LEDGER.md`](LEDGER.md)，阶段看板见 [`delivery/milestones/`](milestones/README.md)（阶段签收完结后即退场）：
 
-1. **[M-operations-loop：发布精简、作品升级、互动与复刻闭环](milestones/M-operations-loop.md)**（`PLANNED`）：按 4 个有序 CHG 切片依次闭环（① 发布批次/计划云端重构 → ② 平台定时/手动兜底与作品多平台衰减升级 → ③ 互动管理 0→1 → ④ 爆款复刻任务），V1 聚焦百度（百家号）与 B 站。
+1. **[M-operations-loop：发布精简、作品升级、互动与复刻闭环](milestones/M-operations-loop.md)**（`IN_PROGRESS`，当前活跃 [`CHG-20261208-001`](active/CHG-20261208-001/change.md)）：按 4 个有序 CHG 切片依次闭环（① 发布批次/计划云端重构 → ② 平台定时/手动兜底与作品多平台衰减升级 → ③ 互动管理 0→1 → ④ 爆款复刻任务），V1 聚焦百度（百家号）与 B 站。
 
 *(原 `M4`、`M7`、`M-publishing-plan`、`M-publishing-operations` 及 `CHG-130`、`CHG-132` 代码均已合入三运行仓 `origin/main` 并完成看板退场。)*
 

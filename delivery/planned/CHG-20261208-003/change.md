@@ -1,0 +1,34 @@
+---
+id: CHG-20261208-003
+parent: delivery/milestones/M-operations-loop.md#互动管理
+status: PLANNED
+depends_on: ["CHG-20261208-002"]
+affected_repos: ["wt-media-cloud", "wt-media-agent", "wt-media-desktop", "wt-media-workspace"]
+risk: H
+---
+
+# CHG-20261208-003：互动管理 0→1（评论管理、评论模板与异步互动任务）
+
+## Change
+
+依据 [PRD 第八章：互动管理](../../../docs/product/modules/interaction.md) 与 [互动管理工程设计](../../../docs/engineering/specs/interaction.md)，建设独立的互动管理模块，实现跨账号评论聚合处理、评论模板两层归属、作品评论速览弹窗及本机 Agent 异步互动任务队列（V1 聚焦百度与 B 站）。
+
+### 范围清单
+
+1. **数据库与 Cloud `internal/modules/interaction/`**：
+   - 新建 `work_comment`（瘦表 + `extra_json`）、`interaction_task`（主单）、`interaction_task_item`（明细行，含结构化 `actions_json` 与 `step_results_json`）、`comment_template`（团队公共 + 个人私有）；
+   - 实现评论同步入库（近 7 天新作品 + 爆款/重点作品自动拉取，支持手动拉取）并在同事务调用 `work` Service 全量重算 `comment_count / unread_comment_count / has_pinned_comment / pinned_comment_summary`（置顶在平台被删/取消时自动清空）；
+   - 实现结构化步骤校验（`target_from_step < step`、原发布账号本人单次 `like / favorite` 强制校验）、与发布任务共用 BitBrowser 物理 Profile 排他锁（发布任务优先）。
+2. **共用 Vue 页面（直接落正式页，替换 `ComingSoon.vue` 占位）**：
+   - `互动管理 / 评论管理`：标准 AdminUI 列表 + 顶部筛选（支持 `work_id` 跳转锁定）、单条/批量回复/置顶/取消置顶/删除、AI 回复草稿及内置「评论模板」抽屉（含一键复制团队公共模板为个人模板）；
+   - `互动管理 / 互动任务`：主单列表（`成功/总数` 与 `部分完成` 终态）及详情明细页（支持对单条失败明细按步断点重试）；
+   - `作品管理` 补齐「评论速览弹窗」（置顶 + 最新 5~10 条评论 + 快捷跳转评论管理）与「发首评/置顶」入口。
+3. **Local Agent 与 Desktop**：
+   - Agent 实现百度/B 站评论同步拉取与组合步骤执行器（动态读取当前绑定 Profile、同 Profile 连续明细复用同一浏览器窗口、按 `step_results_json` 跳过已完成步防重复发评论）；同步 Desktop 契约锁。
+
+## Done When
+
+- [ ] 四张新表迁移、互动 Service/Handler、共用 Profile 排他锁与作品投影全量重算通过 Go 单测及隔离 MySQL 回归；
+- [ ] `actions_json`（含 `target_from_step` 断点续跑、本人 `like / favorite` 校验）及同窗口复用通过 Agent 单测与隔离浏览器回归；
+- [ ] 共用 Vue 评论管理、互动任务、评论模板与作品速览弹窗完成并通过 `npm test`、`npm run build` 及本地无头 UI 走查；
+- [ ] 自动化验证证据回写本单后推进至 `VERIFYING`，真实平台评论读写实测列为待人工复核（不合并 `main`）。
