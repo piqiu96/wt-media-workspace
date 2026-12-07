@@ -174,7 +174,7 @@ Agent 只执行本机和平台能力；Cloud browser_profile_id 是数据库 ID�
 - 删除手填 identify、资料更新中的身份/登录状态、批量 tags/add/remove；资料 PATCH 原子更新标签。
 - Cookie 更新闭环替换旧 read-sync 与把保存值当实时值的路径，更新直接消费者，不保留长期转发别名。保留 original_cookie/active_cookie，新增必要写前值与当前处理；不建立 Cookie 版本表、版本指针、独立接入明细表或逐项 UUID。
 - 保留历史建库链。旧开户业务未上线，无需为其另建数据兼容流程。追加迁移只操作 Cloud 数据库；执行前核对目标环境、已有记录和反向引用。迁移不删除共享资源或真实窗口，不清 Cookie，也不触发自动登录。
-- 当前原型仅 example/proto/social-accounts/index.html；移除冲突当前正文，按治理规范保留有价值的旧决策理由和归档证据，不复制多套 PRD/设计。
+- 移除冲突当前正文，按治理规范保留有价值的旧决策理由和归档证据，不复制多套 PRD/设计。
 
 ## 6. 验证
 
