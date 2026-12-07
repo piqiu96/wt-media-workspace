@@ -1,7 +1,7 @@
 ---
 id: CHG-20261208-002
 parent: delivery/milestones/M-operations-loop.md#定时兜底与作品升级
-status: PLANNED
+status: IMPLEMENTING
 depends_on: ["CHG-20261208-001"]
 affected_repos: ["wt-media-cloud", "wt-media-agent", "wt-media-desktop", "wt-media-workspace"]
 risk: H
