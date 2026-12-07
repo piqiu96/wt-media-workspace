@@ -1,6 +1,6 @@
-# Contract Map
+# 契约地图说明
 
-从[机器映射](../../config/contract-map.yaml)的条目读取 `owner`、`path`、`consumers` 和修订。用 `owner` 选定提供方仓库，取 `path` 中属于该仓库内部的目录。
+跨仓契约的提供方（`owner`）、物理目录（`path`）、消费方（`consumers`）及当前修订号统一登记在 [contract-map.yaml](../../config/contract-map.yaml)。
 
-- 普通检出从 [repository-map.yaml](../../config/repository-map.yaml) 定位提供方仓根，再打开仓内定义目录。
-- 受管 CHG 用 [worktrees.py](../../scripts/lib/worktrees.py) 的 `repositories()` 读取经校验的登记路径，按提供方选择工作树，再打开同一仓内目录。缺少登记、提供方或定义时记录为未核验。
+- **常规检出**：通过 [repository-map.yaml](../../config/repository-map.yaml) 解析提供方仓库根目录，再进入对应 `contracts/` 子目录查看正式定义。
+- **受管工作树**：脚本通过 [worktrees.py](../../scripts/lib/worktrees.py) 的 `repositories()` 解析已登记工作树路径，缺失提供方或定义文件时按未核验阻断。
