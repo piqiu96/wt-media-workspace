@@ -1,9 +1,9 @@
 ---
 id: CHG-20261208-001
 parent: delivery/milestones/M-operations-loop.md#发布重构
-status: IMPLEMENTING
+status: VERIFYING
 depends_on: []
-affected_repos: ["wt-media-cloud", "wt-media-workspace"]
+affected_repos: ["wt-media-cloud", "wt-media-workspace", "wt-media-desktop"]
 risk: M
 ---
 
@@ -31,8 +31,31 @@ risk: M
 
 ## Done When
 
-- [ ] `publication_batch_reservation` 迁移、两级占用与删成片引用校验通过 Go 单测及隔离 MySQL 回归；
-- [ ] 发布计划渐进配置、跨平台穿插排期、计划内追加补批、团队按批指派负责人通过后端单测与权限校验；
-- [ ] 共用 Vue 批次/计划重构完成（含按库存均摊、零套娃顶部 3 按钮主表直显、一键全部确认、隐藏小红书与标准按钮词典）；
-- [ ] Cloud `go test ./...`、契约校验、Web 全量单测（`npm test`）与 `npm run build` 全部通过；
-- [ ] 本地无头浏览器对批次/计划关键路径走查通过，验收证据写入本单，状态推进至 `VERIFYING` 待人工 Review（不合并 `main`）。
+- [x] `publication_batch_reservation` 迁移、两级占用与删成片引用校验通过 Go 单测及隔离 MySQL 回归；
+- [x] 发布计划渐进配置、跨平台穿插排期、计划内追加补批、团队按批指派负责人通过后端单测与权限校验；
+- [x] 共用 Vue 批次/计划重构完成（含按库存均摊、零套娃顶部 3 按钮主表直显、一键全部确认、隐藏小红书与标准按钮词典）；
+- [x] Cloud `go test ./...`、契约校验、Web 全量单测（`npm test`）与 `npm run build` 全部通过；
+- [x] 本地无头浏览器对批次/计划关键路径走查通过，验收证据写入本单，状态推进至 `VERIFYING` 待人工 Review（不合并 `main`）。
+
+
+- 自动化已过，待人工真机复核。用授权的百家号、B 站账号核对本人跨批排队、实际发布结果和返回计划详情后的上下文恢复。
+
+## 验证证据
+
+2026 年 12 月 8 日在 `feat/operations-loop` 验证。
+
+| 范围 | 命令与结果 |
+| :--- | :--- |
+| Cloud | `go test ./...` 通过 78 个包，`go build ./...` 退出码 0。 |
+| 隔离 MySQL | `WT_MEDIA_CLOUD_HOME="$PWD" WT_MEDIA_TEST_LIVE_DB=1 go test -count=1 -v ./internal/modules/publish/repository` 通过 162 项顶层用例。补齐批次 `DELETE` 接口后，以 `-run 'Test.*(Reservation\|DeletingUnpublishedBatch)'` 复跑 4 项预占和删除用例，通过。成片清理引用来源由 `TestRetiredOutputReferencesIdentifyDeletionBlocker` 覆盖。 |
+| OpenAPI 与消费者锁 | `python scripts/verify/test_publication_plan_contract.py` 在独立虚拟环境通过 23 项。Workspace `python3 scripts/verify/verify_m0_config.py` 退出码 0。 |
+| Web | `npm test -- --maxWorkers=4` 单独复跑，175 个测试文件、1,313 项均通过。并行构建时桌面导入检查曾超过 5 秒。`npm run build` 退出码 0。 |
+| 受控浏览器 | `node scripts/test-publication-batch-wizard-browser.mjs` 通过 9 组场景。`node scripts/test-publication-plan-editor-browser.mjs` 通过补量、指派、排期、固定批次和配置保护。`node scripts/test-publication-list-geometry-browser.mjs` 通过批次与计划列表走查。三条脚本均退出 0。 |
+| Desktop | `bash scripts/test.sh` 退出码 0。Rust 561 项通过、6 项标记忽略，脚本与打包回归通过。 |
+| Workspace | `python3 scripts/docs/check.py`、`python3 scripts/verify/verify_delivery_governance.py` 均退出 0。 |
+
+## 本地提交
+
+- Cloud 与共用 Web `30435c7a60586d4c79e5d81952b529340643ff33`
+- Desktop 消费者锁 `c1c3f49214ea70ba99df6174a1631bb12b5c7675`
+- Workspace 契约索引 `65ee022fedac15e5657feb9e94ed63b1d72ede0c`
