@@ -8,10 +8,7 @@
 
 | Milestone | 状态 | 当前关联活跃 CHG | 目标摘要 |
 | :--- | :--- | :--- | :--- |
-| [M4 内容生产收尾（运营文件与资源库）](M4-content-production.md) | `VERIFYING` | [CHG-20261129-132](../active/CHG-20261129-132/change.md) | 统一文件目录、资源入库复用、缩略图刷新与原图引用结算回收 |
-| [M7 多任务批次真实发布](M7-batch-publishing.md) | `VERIFYING` | 无（待整体签收退场） | 多账号批次准备、原子启动建单、组间异常控制与可信公开结果 |
-| [M-publishing-plan 发布计划推进与结束](M-publishing-plan.md) | `VERIFYING` | 无（待整体签收退场） | 平台×类目目标拆批、启动冻结、10% 阈值推进与缺口核实结束 |
-| [M-publishing-operations 多平台发布扩展](M-publishing-operations.md) | `IN_PROGRESS` | [CHG-20261126-130](../active/CHG-20261126-130/change.md) | 广告画中画成片衔接、B 站单条/批次/计划发布与原稿核验闭环 |
+| [M-operations-loop 发布精简、作品升级、互动与复刻闭环](M-operations-loop.md) | `PLANNED` | 无（待激活切片 1） | 4 个有序 CHG 切片：发布云端重构 → 定时/手动兜底与作品衰减升级 → 互动管理 0→1 → 爆款复刻 |
 
 ## Milestone 维护与退场铁律
 
