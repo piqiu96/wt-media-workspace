@@ -21,8 +21,8 @@ description: 需求澄清与脑爆拷问（grill）、技术可行性探针、�
    - 若需求新增或改变了核心业务语义，在所属模块产品文档中明确：**核心业务信息项表（必填/选填）+ 状态枚举全集 + 各状态可执行动作与异常红线**。不写数据库物理列名，不复述简单页面布局。
 
 3. **确立视觉与交互锚点（原型“转正即退役”制）**
-   - **常规功能迭代（80% 场景）**：不重复画原型！直接指定仓库内 1 个现成标杆 `.vue` 页面作为视觉参考，并遵循 `docs/standards/frontend/`（`visual-tokens.md` / `page-layout.md` / `interaction-feedback.md`）及 `src/shared/ui/` 公共组件。
-   - **0$\rightarrow$1 新模块或重度改版（20% 场景）**：在 `example/proto/` 直接复用正式公共组件 + Mock 数据搭建可点击原型验证状态流转（Loading / 空状态 / 报错）；**模块首个正式版上线后，对应 `proto/` 原型即退役删除**，后续演进以正式页面为准。
+   - **常规功能迭代（80% 场景）**：不重复画原型！直接指定仓库内 1 个现成标杆 `.vue` 页面作为视觉参考，并遵循 `docs/standards/frontend/`（`visual-tokens.md` / `page-layout.md` / `interaction-feedback.md`）及 Cloud `web/src/shared/ui/` 公共组件。
+   - **0$\rightarrow$1 新模块或重度改版（20% 场景）**：在 Cloud `web/example/proto/` 直接复用正式公共组件 + Mock 数据搭建可点击原型验证状态流转（Loading / 空状态 / 报错）；**模块首个正式版上线后，对应 `proto/` 原型即退役删除**，后续演进以正式页面为准。
 
 4. **人工拍板门禁（Human Gate）**
    - 业务边界与原型/样板页经用户确认后，移交 `flow-plan` 拆解执行单（或小改动直接写入 `.ai/WORK_STATE.md` 交 `flow-execute` 实施）。
