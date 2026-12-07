@@ -27,7 +27,34 @@ risk: H
 
 ## Done When
 
-- [ ] Cloud/Agent/Desktop 跨仓 OpenAPI 契约与 `contracts.lock.json` 对齐并通过契约校验；
+- [x] Cloud/Agent/Desktop 跨仓 OpenAPI 契约与 `contracts.lock.json` 对齐并通过契约校验；
 - [ ] `scheduled` 定时发布与 `auto_submit=false` 半自动填表通过 Cloud 单测、Agent 单元与隔离浏览器回归、Desktop Rust 测试；
-- [ ] 作品多平台衰减调度、关机补采逻辑、增量物化排序、批量刷新与趋势图通过 Go/Web/Agent 全量测试与前端构建；
+- [x] 作品多平台衰减调度、关机补采逻辑、增量物化排序、批量刷新与趋势图通过 Go/Web/Agent 全量测试与前端构建；
 - [ ] 自动化与受控浏览器验证证据回写本单后推进至 `VERIFYING`，真实平台账号发稿/百度实测项明确列为待人工真机复核（严禁无人值守向真实平台发稿或合并 `main`）。
+
+
+## 执行期补充与剩余项
+
+- **百家号自动预约仍缺平台协议证据。** 现有项目材料和公开资料无法确认视频预约 POST 的模式字段、时间字段及编码。Agent 只声明 B 站自动预约能力。百家号自动流程在最终按钮点击前停止，手动填表仍可用。补齐一份经授权取得、去除 Cookie、令牌、签名、正文及账号标识的预约请求样本和对应受理证据后，将实际字段写入校验，复跑正确时间、遗漏时间、错误时间及立即投稿的隔离用例，再推进状态。`CHG-20261208-003` 与 `004` 继续排队。
+- **自动化已过，待人工真机复核。** 使用获授权的真实账号确认 B 站定时受理、预约后公开核验、两端手动交接与关窗补录，以及百家号创作者后台指标字段映射。工单范围内走查了隔离页面和模拟响应。百家号指标的播放、点赞、收藏与评论映射仍需对照一份实际后台样本。
+- 独立审查发现的手动交接和未知开窗应答丢失、旧 Agent 领取预约核验及网络故障误标作品状态，均已补回归。预约兼容性以 Agent 明示能力为准。旧 Agent 仍能领取即时任务与普通公开核验。
+
+## 已执行验证
+
+2026 年 12 月 8 日，`feat/operations-loop`。
+
+| 范围 | 证据 |
+| --- | --- |
+| Cloud | `go test ./...` 通过 78 个包，`go build ./...` 退出 0。回环 MySQL 使用一次性 Schema，发布仓库 173 项、作品仓库 5 项顶层测试通过，含 133 条迁移新库重放、百家号稿件回填、租约、旧 Agent 能力及手动应答丢失场景。 |
+| 契约 | 24 项发布与作品契约测试通过，Cloud–Agent 三份 OpenAPI 与 Local Agent OpenAPI 通过 schema 校验，三份消费版本锁对齐 `2026.12.08.2`。 |
+| Web | `npm test -- --maxWorkers=4` 通过 175 个文件、1,324 项测试，`npm run build` 退出 0。正式作品页、批次向导和计划编辑器的本地受控浏览器走查通过。 |
+| Agent | `bash scripts/test.sh` 通过 1,061 项。`PYTHONPATH=src .venv/bin/python -m unittest discover -s tests/browser -v` 通过 93 项。首轮浏览器回归出现一次 service worker 清理导航竞争，单项及最终全量复跑通过。 |
+| Desktop | `bash scripts/test.sh` 退出 0，Rust 562 项通过、6 项标记忽略，打包和脚本回归通过。 |
+| Workspace | `python3 scripts/docs/check.py`、`python3 scripts/verify/verify_delivery_governance.py`、`python3 scripts/verify/verify_m0_config.py` 退出 0。 |
+
+## 本地提交
+
+- Cloud 与共用 Web `52ea817b47c499b9fc50357ffc8025c69ddb84a9`
+- Agent `c969cecde38c1fdc88355c207761244c2be7ec29`
+- Desktop `bc87c1579f4358e5d10a4f499fac5df120182893`
+- Workspace 契约索引 `f2df880f9f430d588998f022ac1da2e9003d6331`
