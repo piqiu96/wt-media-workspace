@@ -39,3 +39,7 @@ risk: H
 - Agent `PYTHONPATH=src .venv/bin/python -m unittest discover -s tests/browser -p 'test_baidu_publisher_browser.py'`，50 项通过，包含预约字段校验、前置拦截及编辑器人工交接。
 - Cloud `WT_MEDIA_CLOUD_HOME="$PWD" WT_MEDIA_TEST_LIVE_DB=1 go test -count=1 -v ./internal/modules/publish/repository -run '^TestLiveScheduledClaimsHonorPlatformCapability$'`，回环隔离 MySQL 平台能力过滤专项通过。
 - Workspace `python3 scripts/docs/check.py` 与 `python3 scripts/verify/verify_delivery_governance.py` 通过。
+
+### 2026-12-08 打包桌面走查
+
+新版 macOS DMG 已走查发布任务的「已定时待公开」筛选。随包 Agent 含待公开核验兼容修复。百家号自动提交、回执校验及生产能力声明仍待实现。 安装包 `0.1.0-local.7d3848453a`，前端 `0.1.0+c17672e`，Agent 源 `6ae6141`。
