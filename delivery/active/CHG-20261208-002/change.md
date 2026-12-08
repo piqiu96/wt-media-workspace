@@ -19,7 +19,7 @@ risk: H
    - `publication_task` 新增 `scheduled_publish_at` 与 `scheduled`（已定时待公开）状态；
    - B 站支持自动上传、预约填表和提交，受理后结算 attempt 置为 `scheduled`（不阻塞批次继续跑）；Cloud Scheduler 到点后触发原公开核验链路。百家号支持预约填表和交由本人提交，自动提交移至 [CHG-20261208-005](../CHG-20261208-005/change.md)。
 2. **半自动有头「手动发布」兜底（`auto_submit=false`）**：
-   - 为 `pending / failed / awaiting_human` 任务提供「手动发布」入口；Desktop 经 Tauri 桥调 Local Agent 有头打开对应账号 BitBrowser 窗口，复用自动脚本上传并填好全部字段，停在最终发布按钮之前交由人工微调提交，完成后复用「补录结果」闭环。
+   - 为 `pending / failed` 及符合条件的未领取独立百家号预约任务提供「手动发布」入口。`awaiting_human` 通过「去处理」继续原窗口，确认未投稿、安全关窗且结算为 `failed` 后可转手动发布。Desktop 经 Tauri 桥调 Local Agent 有头打开对应账号 BitBrowser 窗口，复用自动脚本上传并填好全部字段，停在最终发布按钮之前交由人工微调提交，完成后复用「补录结果」闭环。
 3. **作品列表升级与多平台衰减采集**：
    - `work` 扩展 `work_status`（`normal / suspected_abnormal / unavailable`）、`tags_json`（`viral / high_potential / watch`）与互动摘要投影列；`work_metric` 增加 `delta_view_1h / 6h / 24h` 物化增量列与 `auto_collect_stopped`；
    - 采集调度由硬编码 `1h` 改为「首次公开立刻抓 1 次 → 0~3h 每 30m → 3~6h 每 1h → 6~24h 每 3h → 1~3d 每 6h → 3~7d 每天 1 次 → 7d 停抓（爆款 14d）」及关机次日开机单次补采；扩展百度指标采集与异常巡检；
@@ -78,3 +78,11 @@ Playwriter 复现了百家号当前控件的静默尺寸拒绝。横版 720×404
 任务 39、尝试 97 验证原任务可安全替换已确认为未提交的旧视频，重新上传转码、匹配横版封面回执并解码竖版封面。竖版弹窗关闭后，目标槽位仍为空。独立复审用隔离页面证实后续成功回执可能对应不同图片，Agent `a7abd85` 恢复首个封面处理回执与对应槽位的一致性校验。两条真实手动发布任务均以未投稿且已关窗结案，真实手动交接仍待通过。
 
 新版随包 Agent 刷新作品 22 的百家号指标成功，快照时间为 2026-12-08 17:44:53（北京时间）。B 站作品 21 在限流后复跑返回 `unavailable`，平台指标保留此前的历史样本。
+
+### 2026-12-08 机器 Review 返工
+
+- Agent `f4d8ab9d90644a5806acb6124fcfd2b6fbbc07a9`。任务 39 的截图与日志显示，竖版已完成上传缩略图解码，右侧裁剪预览仍为空，点击「确定」后槽位退回「选择封面」。平台确认按钮在裁剪结果就绪前即可点击，而确认实际发送异步生成的裁剪结果。Agent 现在等待 `#drawCoverTab-preview` 中本次上传生成的新裁剪图完成解码，再确认并按首个 `processproxy` 回执核对目标槽位的 URL 与图片哈希。留存封面经受控草稿复验，横竖槽位分别匹配各自首个回执，投稿请求为 0，测试窗口已关闭。
+- Cloud `ab9ff9cf7ea91adf949060c477390151a5598720`。移除 `awaiting_human` 手动领取状态分支，保留原窗口「去处理」。隔离 MySQL 验证在途窗口阻止重复领取，确认未投稿并安全关窗结算失败后可手动领取。共用 Web 的计划审计去掉批次 ID 的 `#`，指标刷新用 Info Toast「任务已提交」，缺原投稿记录显示「缺少原投稿记录，无法自动采集」。
+- Cloud `go test ./...`、`go build ./...`、`VITEST_MAX_FORKS=4 npm test`、`npm run build` 均退出 0。Go 80 个包通过，隔离 MySQL 专项 8 项通过，Web 181 个文件、1,352 项测试通过。Agent `bash scripts/test.sh` 通过 1,095 项，`PYTHONPATH=src .venv/bin/python -m unittest discover -s tests/browser -v` 通过 116 项，包含竖版裁剪预览晚到及预约虚拟滚动。Workspace 文档、交付治理和配置三项脚本均退出 0。
+- 本地 ARM64 DMG `起飞_0.1.0-local.7d3848453a_aarch64.dmg` 用 Desktop `7d38484`、Cloud Web `0.1.0+ab9ff9c` 和 Agent `f4d8ab9` 重打。DMG 校验、只读挂载、随包 Agent 摘要和应用签名验证通过。随包 Agent SHA-256 为 `15af24a854b7ab39b64c5cccbfe7dd87785d6951cb7452a46628db0ef5421cea`。
+- 待人工使用新版桌面端验证百家号双封面完整手动交接、关窗补录，以及「等待人工」的原窗口续跑。
