@@ -10,3 +10,4 @@ Completed or superseded slices leave this index after their remaining work has a
 | CHG-20261208-002 | 平台定时发布、手动兜底与作品多平台衰减升级 | VERIFYING | wt-media-cloud、wt-media-agent、wt-media-desktop、wt-media-workspace |
 | CHG-20261208-003 | 互动管理 0→1：评论管理、评论模板与异步互动任务 | VERIFYING | wt-media-cloud、wt-media-agent、wt-media-desktop、wt-media-workspace |
 | CHG-20261208-004 | 爆款复刻任务：双模式一次配齐与跨模块编排 | IMPLEMENTING | wt-media-cloud、wt-media-workspace |
+| CHG-20261208-005 | 百家号视频自动预约提交 | IMPLEMENTING | wt-media-agent、wt-media-workspace |
