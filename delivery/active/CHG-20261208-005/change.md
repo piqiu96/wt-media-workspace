@@ -31,6 +31,7 @@ risk: H
 - 视频编辑页 `type=videoV2` 在创作声明填妥后打开「定时发文」弹窗。日期、小时、分钟控件分别为 `select-date`、`select-hour`、`select-minute`。最终「定时发布」按钮位于弹窗内，页面主按钮仍显示「发布」。平台提示预约窗口为当前时间后 1 小时至 7 天。
 - 最终请求为 `POST https://baijiahao.baidu.com/pcui/article/publish?type=video`，Content-Type 为 `application/x-www-form-urlencoded`。请求含唯一 `timer_time`，值为字符串 `"1796719800"`，对应页面 `2026-12-08 16:50:00 +08:00`。该样本的预约信号是表单中的 Unix 秒级 `timer_time`，未观察到独立的预约模式字段。
 - 平台返回 HTTP 200、`errno=0`，`ret.article_id` 与 `ret.nid` 为字符串，`ret.timer_time` 为数字 `1796719800`，与请求及页面选择一致。作品管理显示「审核中」和「预计 2026-12-08 16:50 发布」，预览链接的 `id` 可用于核对投稿记录。`ret.publish_time=1796716333` 对应页面列表的提交时间 `2026-12-08 15:52:13 +08:00`。
+- 审核通过后，原稿详情 `auditinfodetail` 返回 HTTP 200、`errno=0`、匹配的原稿 ID 和预览链接、`status=pre_publish`、`is_published=1`、`timer_time=1796719800`。此时预览返回 HTTP 200，尚无公开作品跳转。Agent `6ae6141` 将此状态上报为原稿已找到、待公开，Cloud 保留任务 `scheduled` 并继续定期核验。Agent 发布核验回归 56 项、Cloud 隔离 MySQL 预约与核验专项 3 项通过。真实稿件到点公开后的跳转和公开时间待确认。
 
 启动基线全部退出 0。以下结果覆盖现有行为，待协议接入后按 Done When 复验。
 
