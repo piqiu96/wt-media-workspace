@@ -5,7 +5,7 @@
   - 缺陷与安全问题清单已逐条对齐 `delivery/completed/CHG-20260916-052/evidence/m3-e3-acceptance-20260923/12-defects-and-security.md`：D1、D2、D3、D6、D7、D8、D9、D10、D-scheduler-2，以及安全问题 S-1（S-2 已处置，不在本 CHG 范围）。
   - 已区分「影响验收项的缺陷」与「不影响验收项的质量/体验/安全债」：唯一影响验收项的是 **D3**（PRD 第四章 §4.5 的「不重复排队」），其余均不影响 `14-verdict.md` 第 1～7 项的成立。
   - 已把三项**需产品决策**的问题单列为「待决」而非直接排期：D9（空返回语义）、D-scheduler-2（daily 漏 tick 兜底）、S-1（处置范围）。
-- Current：已登记，尚未启动。M3 验收记录见[已归档的 CHG-20260916-052](../../completed/CHG-20260916-052/change.md)。
+- Current：已登记，尚未启动。M3 验收记录见 Git 历史中的 `CHG-20260916-052`。
 - Next：获准启动后，按 [Workspace 交付规则](../../../AGENT-INDEX.md) §5 核对依赖、执行人和共享修改范围，再按 Task 1～6 顺序推进，每步单独提交并附真实读回。
 - Blockers：
   - 独立 CHG 可同时进行；若与其他活动 CHG 需要修改同一契约或基础设施，先协调归属并交付共同前置变更；
