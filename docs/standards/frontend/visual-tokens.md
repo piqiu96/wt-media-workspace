@@ -22,6 +22,7 @@
 | :--- | :--- |
 | `resource/ResourceOverlay.vue` | 统一 Dialog / Drawer 标题、间距、正文滚动、Footer 与提交中防误关保护 |
 | `resource/ResourceForm.vue` / `ResourceSection.vue` | 纵向标签表单与详情/表单分区容器（自适应单双列） |
+| `resource/ResourceDateTime.vue` / `ResourceDateRange.vue` | 统一日期时间与日期区间选择控件（底层复用 TDesign DatePicker） |
 | `resource/ResourceDetailPage.vue` | 独立详情页通用标题、内容槽与含“返回”的固定 Footer |
 | `resource/ResourceSelectionToolbar.vue` / `ResourceRowActions.vue` | 表格多选批量栏 / 行内文字操作列（配 `opColumnWidth` 计算列宽） |
 | `resource/ResourceNotice.vue` / `ResourceEmptyState.vue` / `ResourceProgress.vue` | 静态轻说明与影响摘要 / 空态恢复入口 / 百分比与分子分母进度条 |
@@ -31,6 +32,7 @@
 ### 样式红线（Don't）
 
 - **禁止**引入第二套 UI 库，或无意义重包 `MyButton` / `MyInput` / `MyTable`；
+- **禁止**在业务界面使用浏览器原生表单与折叠控件（`<input>`（除 `type="file"`）、`<select>`、`<textarea>`、`<details>`），一律使用 TDesign Vue Next 或 `src/shared/ui/` 公共组件；
 - **禁止**在业务页散落硬编码十六进制色值、大量 `!important` 或强依赖 TDesign 易变内部 `.t-*` DOM 结构暴力覆写尺寸；
 - **禁止**跨变体越权覆写公共组件样式（例如页脚动作区样式不得溢出污染表单正文内 `outline / dashed / text` 按钮）；同类基础输入保持全站单一默认形态（后台数值输入统一 `theme="normal"` 纯输入，不附带无意义步进按钮）；
 - **禁止**使用大面积高饱和渐变、发光、毛玻璃或重阴影（整体基调：**冷灰白页面底 `#f4f6f9` + 纯白轻边框面板 + 克制品牌蓝 `#0052d9`**，首版不做暗色模式）；
