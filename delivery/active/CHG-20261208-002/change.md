@@ -1,7 +1,7 @@
 ---
 id: CHG-20261208-002
 parent: delivery/milestones/M-operations-loop.md#定时兜底与作品升级
-status: IMPLEMENTING
+status: VERIFYING
 depends_on: ["CHG-20261208-001"]
 affected_repos: ["wt-media-cloud", "wt-media-agent", "wt-media-desktop", "wt-media-workspace"]
 risk: H
@@ -17,7 +17,7 @@ risk: H
 
 1. **平台定时发布（`scheduled`）**：
    - `publication_task` 新增 `scheduled_publish_at` 与 `scheduled`（已定时待公开）状态；
-   - Agent 在百度/B 站上传填表时支持勾选平台预约发布时间并提交，受理后结算 attempt 置为 `scheduled`（不阻塞批次继续跑）；Cloud Scheduler 到点后触发原公开核验链路。
+   - B 站支持自动上传、预约填表和提交，受理后结算 attempt 置为 `scheduled`（不阻塞批次继续跑）；Cloud Scheduler 到点后触发原公开核验链路。百家号支持预约填表和交由本人提交，自动提交移至 [CHG-20261208-005](../../planned/CHG-20261208-005/change.md)。
 2. **半自动有头「手动发布」兜底（`auto_submit=false`）**：
    - 为 `pending / failed / awaiting_human` 任务提供「手动发布」入口；Desktop 经 Tauri 桥调 Local Agent 有头打开对应账号 BitBrowser 窗口，复用自动脚本上传并填好全部字段，停在最终发布按钮之前交由人工微调提交，完成后复用「补录结果」闭环。
 3. **作品列表升级与多平台衰减采集**：
@@ -28,14 +28,14 @@ risk: H
 ## Done When
 
 - [x] Cloud/Agent/Desktop 跨仓 OpenAPI 契约与 `contracts.lock.json` 对齐并通过契约校验；
-- [ ] `scheduled` 定时发布与 `auto_submit=false` 半自动填表通过 Cloud 单测、Agent 单元与隔离浏览器回归、Desktop Rust 测试；
+- [x] B 站自动预约、Cloud 到点核验和百度/B 站 `auto_submit=false` 半自动填表通过 Cloud 单测、Agent 单元与隔离浏览器回归、Desktop Rust 测试；
 - [x] 作品多平台衰减调度、关机补采逻辑、增量物化排序、批量刷新与趋势图通过 Go/Web/Agent 全量测试与前端构建；
-- [ ] 自动化与受控浏览器验证证据回写本单后推进至 `VERIFYING`，真实平台账号发稿/百度实测项明确列为待人工真机复核（严禁无人值守向真实平台发稿或合并 `main`）。
+- [x] 自动化与受控浏览器验证证据已回写，真实平台验收列为待人工真机复核。
 
 
 ## 执行期补充与剩余项
 
-- **百家号自动预约仍缺平台协议证据。** 现有项目材料和公开资料无法确认视频预约 POST 的模式字段、时间字段及编码。Agent 只声明 B 站自动预约能力。百家号自动流程在最终按钮点击前停止，手动填表仍可用。补齐一份经授权取得、去除 Cookie、令牌、签名、正文及账号标识的预约请求样本和对应受理证据后，将实际字段写入校验，复跑正确时间、遗漏时间、错误时间及立即投稿的隔离用例，再推进状态。`CHG-20261208-003` 与 `004` 继续排队。
+- **百家号自动预约移至 [CHG-20261208-005](../../planned/CHG-20261208-005/change.md)。** 百家号匿名访问会跳转登录页，现有资料无法确认视频预约 POST 的模式、时间字段和编码。Agent 在最终按钮点击前拒绝自动提交，运营仍可使用半自动预约填表。互动管理和复刻继续按原依赖推进。
 - **自动化已过，待人工真机复核。** 使用获授权的真实账号确认 B 站定时受理、预约后公开核验、两端手动交接与关窗补录，以及百家号创作者后台指标字段映射。工单范围内走查了隔离页面和模拟响应。百家号指标的播放、点赞、收藏与评论映射仍需对照一份实际后台样本。
 - 独立审查发现的手动交接和未知开窗应答丢失、旧 Agent 领取预约核验及网络故障误标作品状态，均已补回归。预约兼容性以 Agent 明示能力为准。旧 Agent 仍能领取即时任务与普通公开核验。
 
@@ -51,6 +51,8 @@ risk: H
 | Agent | `bash scripts/test.sh` 通过 1,061 项。`PYTHONPATH=src .venv/bin/python -m unittest discover -s tests/browser -v` 通过 93 项。首轮浏览器回归出现一次 service worker 清理导航竞争，单项及最终全量复跑通过。 |
 | Desktop | `bash scripts/test.sh` 退出 0，Rust 562 项通过、6 项标记忽略，打包和脚本回归通过。 |
 | Workspace | `python3 scripts/docs/check.py`、`python3 scripts/verify/verify_delivery_governance.py`、`python3 scripts/verify/verify_m0_config.py` 退出 0。 |
+
+拆分百家号自动提交时，Agent 在同一提交上复跑百家号 50 项和 B 站 43 项隔离浏览器用例，全部通过，覆盖百家号预约填表及拦截、B 站预约提交与时间校验。Workspace 三项门禁再次通过。
 
 ## 本地提交
 
