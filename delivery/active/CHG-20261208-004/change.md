@@ -43,3 +43,7 @@ risk: M
 ### 2026-12-08 打包桌面走查
 
 新版 macOS DMG 可打开复刻任务列表及外部链接创建表单，空表提交停在字段校验。真实素材抓取、合成、发布交接和公开回读尚待验收。 安装包 `0.1.0-local.7d3848453a`，前端 `0.1.0+c17672e`，Agent 源 `6ae6141`。
+
+回环隔离 MySQL 复跑 `TestLiveReplicationDraftAndWorkerFence` 和 `TestReplicationBatchLiveReservationRaceAndStart`，覆盖旧执行者写入拒绝、复刻草稿与批次软预占并发切换。
+
+用 `operator01` 的真实本地策略、账号和模板，创建外部模式草稿 1。通过 Cloud 读回 `pending`、任务名称、单个目标和版本，取消后读回 `cancelled`。该草稿使用测试链接，素材下载、合成和发布保留在受控测试覆盖范围。

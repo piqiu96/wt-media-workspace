@@ -45,3 +45,7 @@ risk: H
 新版 macOS DMG 实机保存并回读普通运营私有评论模板，另经 Cloud 列表确认持久化后清理该测试模板。互动任务表单验证必填项，高级运营可打开已有作品的评论速览并返回原列表。原窗口续跑和真实平台写操作尚待验收。 安装包 `0.1.0-local.7d3848453a`，前端 `0.1.0+c17672e`，Agent 源 `6ae6141`。
 
 使用 `operator01` 的独立 Web 会话补验存量百家号和 B 站作品的评论速览接口，两平台均成功返回。仍待验证真实平台评论同步与原窗口续跑。
+
+回环隔离 MySQL 复跑 `TestLiveCommentListSyncPreviewAndBatch`、`TestLiveInteractionProfileHandoffAndSyncProjection` 均通过，覆盖评论同步的任务租约、评论归属、原 Profile 交接及作品投影。
+
+用普通运营账号对存量作品 21、22 请求真实评论同步。仅回环配置临时启用两平台领取后，Cloud 发放评论同步租约，Agent 报告失败并关窗；该次走查未写入评论快照。随后恢复默认平台配置。原平台评论读取、回复和写入仍需有效回执验证。
