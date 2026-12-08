@@ -86,3 +86,9 @@ Playwriter 复现了百家号当前控件的静默尺寸拒绝。横版 720×404
 - Cloud `go test ./...`、`go build ./...`、`VITEST_MAX_FORKS=4 npm test`、`npm run build` 均退出 0。Go 80 个包通过，隔离 MySQL 专项 8 项通过，Web 181 个文件、1,352 项测试通过。Agent `bash scripts/test.sh` 通过 1,095 项，`PYTHONPATH=src .venv/bin/python -m unittest discover -s tests/browser -v` 通过 116 项，包含竖版裁剪预览晚到及预约虚拟滚动。Workspace 文档、交付治理和配置三项脚本均退出 0。
 - 本地 ARM64 DMG `起飞_0.1.0-local.7d3848453a_aarch64.dmg` 用 Desktop `7d38484`、Cloud Web `0.1.0+ab9ff9c` 和 Agent `f4d8ab9` 重打。DMG 校验、只读挂载、随包 Agent 摘要和应用签名验证通过。随包 Agent SHA-256 为 `15af24a854b7ab39b64c5cccbfe7dd87785d6951cb7452a46628db0ef5421cea`。
 - 待人工使用新版桌面端验证百家号双封面完整手动交接、关窗补录，以及「等待人工」的原窗口续跑。
+
+### 2026-12-08 任务 40 真机复核与原窗口续跑
+
+- 任务 40、尝试 98 被百家号恢复的旧联调草稿拦住，Agent 在上传前主动关窗并结算未投稿。经授权仅清理原 Profile 中该条本地测试草稿，重新打开视频投稿页确认回到空白上传入口。尝试 99 上传转码成功，横竖封面均通过首个回执、目标槽位和图片复核。打开预约面板时遇到未匹配话题提示，超时后安全关窗并结算未投稿。
+- Agent `5635da17c9dc6a460cf3fa4fbc00bce3f307f126` 与 Cloud `db1abc97f1a36f6d8ca9ed66030df20f495fc019` 复用「等待人工 → 去处理」。有头百家号手动发布遇到无法确认归属的旧草稿时保留原尝试，人工回到原窗口的空白上传页后重新校验账号并继续填表。原窗口续跑不发放自动提交许可，草稿未清理时继续等待。
+- Agent 全量 1,096 项、隔离 Chromium 118 项、Cloud Go 80 个包、隔离 MySQL 10 项与 Web 1,352 项通过，Go 与 Web 构建退出 0。新版 DMG 已挂载运行，Cloud Web 为 `0.1.0+db1abc9`，Agent 为 `5635da1`。新版登录与任务 40 的原预约时间仍需复核，未再触发该任务。
