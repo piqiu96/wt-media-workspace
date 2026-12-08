@@ -49,3 +49,7 @@ risk: H
 回环隔离 MySQL 复跑 `TestLiveCommentListSyncPreviewAndBatch`、`TestLiveInteractionProfileHandoffAndSyncProjection` 均通过，覆盖评论同步的任务租约、评论归属、原 Profile 交接及作品投影。
 
 用普通运营账号对存量作品 21、22 请求真实评论同步。仅回环配置临时启用两平台领取后，Cloud 发放评论同步租约，Agent 报告失败并关窗；该次走查未写入评论快照。随后恢复默认平台配置。原平台评论读取、回复和写入仍需有效回执验证。
+
+### 2026-12-09 互动表单走查返工
+
+Cloud `029a8fee7adb5cd9db18a027c36d658161e80a9d` 统一互动表单纵向标签与数字输入，区分明细卡片、步骤和评论模板操作。受控 Chromium 验证新增与编辑抽屉、按钮样式、间隔保存及刷新回读，退出 0。互动平台开关保持空配置。
