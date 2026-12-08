@@ -1,9 +1,9 @@
 ---
 id: CHG-20261208-004
 parent: delivery/milestones/M-operations-loop.md#爆款复刻
-status: IMPLEMENTING
+status: VERIFYING
 depends_on: ["CHG-20261208-001", "CHG-20261208-002"]
-affected_repos: ["wt-media-cloud", "wt-media-workspace"]
+affected_repos: ["wt-media-cloud", "wt-media-workspace", "wt-media-desktop"]
 risk: M
 ---
 
@@ -26,7 +26,16 @@ risk: M
 
 ## Done When
 
-- [ ] `work_replication_task / item` 迁移、双模式创建、状态机推进、缺量重试/降量发布及终态收敛通过 Go 单测及隔离 MySQL 跨模块集成测试；
-- [ ] 共用 Vue `复刻任务` 列表/详情与作品入口完成，按钮词典严格对齐前端规范；
-- [ ] Cloud `go test ./...`、Web 全量单测（`npm test`）、`npm run build` 及本地无头浏览器走查全部通过；
-- [ ] 验证证据回写本单后推进至 `VERIFYING` 待人工 Review（不合并 `main`）。
+- [x] `work_replication_task / item` 迁移、双模式创建、状态机推进、缺量重试/降量发布及终态收敛通过 Go 单测及隔离 MySQL 跨模块集成测试；
+- [x] 共用 Vue `复刻任务` 列表/详情与作品入口完成，按钮词典严格对齐前端规范；
+- [x] Cloud `go test ./...`、Web 全量单测（`npm test`）、`npm run build` 及本地无头浏览器走查全部通过；
+- [x] 验证证据回写本单后推进至 `VERIFYING` 待人工 Review（不合并 `main`）。
+
+## 验证记录
+
+- Cloud 与 Desktop 共用 `/work-replication`。从爆款作品打开时带入来源、类目与参考标题，并在同平台排除原账号。Desktop 仓同步更新 Cloud API 消费锁，Cloud-Agent 与 Local Agent 契约沿用原版本。
+- Work 逐行保留成功的发布候选及封面引用。单行重试跳过其他失败行，降量保留原 `target_count`。身份查询暂时失败、合成重试结果不明或发布批次创建结果不明时，保留原操作和请求键。发布确认锁定已审阅的批次版本，关联批次编辑后同步预览。受保护封面由已授权的详情读取生成临时链接，按图片内容版本刷新，临时授权更新不打断进行中的图片请求，失败后可用最新授权加载。
+- 隔离 MySQL 验证了迁移 136/137 及重复执行、Work 租约和请求重放、素材导入去重、合成按行重试、发布软预占及切换正式占用、封面引用交接、账号身份变动拒绝、旧版本发布确认拒绝，以及预约与缺少作品记录的任务不计入公开数。
+- `go test ./...`、`go build ./...`、24 项契约测试和 OpenAPI 3.1 校验通过。Web 全量 1,350 项、默认与双端生产构建，以及 6 条受控 Chromium 流程通过。Chromium 使用正式 Cloud 路由记录和模拟接口，覆盖两个创建入口、原账号排除、请求丢失重放、失败行重试、降量、人工放行、关联导航、补传素材、封面授权续期和原位更换。
+- Workspace `make check` 通过，`make test` 运行 198 项，1 项跳过。隔离数据库和浏览器分别验证后端事务、页面交互与回读。真实账号的素材抓取、AI 和平台公开链路留待人工真机复核。
+- 本地 `feat/operations-loop` 提交：Cloud `f7fd7e242a1b74ccf2508fb11db58017d21ba234` 与 `c17672e691d1b1f6e3a7f10aff31d23d401dbad0`，Desktop `7d38484`。

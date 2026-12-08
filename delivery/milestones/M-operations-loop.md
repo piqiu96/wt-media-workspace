@@ -1,6 +1,6 @@
 # M-operations-loop：发布精简、作品升级、互动与复刻闭环
 
-- **状态**：`IN_PROGRESS`（当前施工：[CHG-20261208-004](../active/CHG-20261208-004/change.md)；本阶段切片完结签收后即退场删除）
+- **状态**：`IN_PROGRESS`（当前验收：[CHG-20261208-004](../active/CHG-20261208-004/change.md)；本阶段切片完结签收后即退场删除）
 
 ## 1. 关联基线
 
@@ -34,7 +34,7 @@
   - `interaction_task` + `interaction_task_item` 主单/明细、结构化 `actions_json`（支持 `target_from_step` 断点防重与原发布账号本人单次 `like / favorite`）、与发布共用 BitBrowser Profile 排他锁及同窗口复用。
 
 ### 爆款复刻
-- [ ] [CHG-20261208-004](../active/CHG-20261208-004/change.md)（`IMPLEMENTING`，依赖 `CHG-20261208-001`、`002`）：
+- [ ] [CHG-20261208-004](../active/CHG-20261208-004/change.md)（`VERIFYING`，依赖 `CHG-20261208-001`、`002`）：
   - 新增 `作品管理 / 复刻任务`（`work_replication_task` + `work_replication_item`）；
   - 支持内部同源极简微调与外部链接抓取双模式「一次配齐新增」，后台编排 `pending → material_preparing/material_failed → composing/compose_partial → publish_ready → publishing → completed/partial_completed/failed/cancelled`；
   - 支持缺量单独重试、降量发布与「发布」零跳转放行。
