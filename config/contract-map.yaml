@@ -8,7 +8,7 @@ contracts:
     state: active
     formal_definition: active
     api_major_version: v1
-    contract_revision: "2026.12.08.2"
+    contract_revision: "2026.12.08.3"
     consumers:
       - wt-media-cloud/web
       - wt-media-desktop
@@ -18,7 +18,7 @@ contracts:
     state: active
     formal_definition: active
     api_major_version: v1
-    contract_revision: "2026.12.08.2"
+    contract_revision: "2026.12.08.3"
     minimum_agent_contract_revision: "2026.11.25.2"
     compatibility_endpoint: /api/v1/cloud-agent/compatibility
     consumers:
@@ -48,7 +48,7 @@ contracts:
     path: ../wt-media-cloud/contracts/cloud-error-codes
     state: active
     formal_definition: active
-    error_revision: "2026.11.25.2"
+    error_revision: "2026.12.08.3"
     consumers:
       - wt-media-cloud/web
       - wt-media-agent
@@ -59,7 +59,7 @@ contracts:
     state: active
     formal_definition: active
     api_major_version: v1
-    contract_revision: "2026.12.08.2"
+    contract_revision: "2026.12.08.3"
     consumers:
       - wt-media-desktop
   local_event_schemas:
@@ -83,6 +83,6 @@ contracts:
     path: ../wt-media-agent/contracts/local-error-codes
     state: active
     formal_definition: active
-    error_revision: "2026.11.21.2"
+    error_revision: "2026.12.08.3"
     consumers:
       - wt-media-desktop

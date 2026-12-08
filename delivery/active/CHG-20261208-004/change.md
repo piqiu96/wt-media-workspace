@@ -1,7 +1,7 @@
 ---
 id: CHG-20261208-004
 parent: delivery/milestones/M-operations-loop.md#爆款复刻
-status: PLANNED
+status: IMPLEMENTING
 depends_on: ["CHG-20261208-001", "CHG-20261208-002"]
 affected_repos: ["wt-media-cloud", "wt-media-workspace"]
 risk: M

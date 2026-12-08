@@ -1,6 +1,6 @@
 # M-operations-loop：发布精简、作品升级、互动与复刻闭环
 
-- **状态**：`IN_PROGRESS`（当前施工：[CHG-20261208-003](../active/CHG-20261208-003/change.md)；本阶段切片完结签收后即退场删除）
+- **状态**：`IN_PROGRESS`（当前施工：[CHG-20261208-004](../active/CHG-20261208-004/change.md)；本阶段切片完结签收后即退场删除）
 
 ## 1. 关联基线
 
@@ -28,13 +28,13 @@
   - **作品升级**：拆分 `work_status` 与 `tags_json`；列表新增按播放/点赞/24h 增量排序与多选「批量刷新指标」；复用 `work_metric_snapshot` 物化 `1h/6h/24h` 增量、单作品趋势折线图；扩展百度指标采集并改为「初期加密 + 前快后慢 7 天衰减（爆款 14 天）+ 关机次日单次补采」。
 
 ### 互动管理
-- [ ] [CHG-20261208-003](../active/CHG-20261208-003/change.md)（`IMPLEMENTING`，依赖 `CHG-20261208-002`）：
+- [ ] [CHG-20261208-003](../active/CHG-20261208-003/change.md)（`VERIFYING`，依赖 `CHG-20261208-002`）：
   - Cloud `internal/modules/interaction/` + 共用前端（`评论管理` / `互动任务` / `评论模板` 抽屉）+ 作品「评论速览弹窗」；
   - `work_comment` 瘦表 + `extra_json`、近 7 天/爆款评论同步与置顶全量重算清空；团队公共 + 个人私有 `comment_template`（支持一键复制）；
   - `interaction_task` + `interaction_task_item` 主单/明细、结构化 `actions_json`（支持 `target_from_step` 断点防重与原发布账号本人单次 `like / favorite`）、与发布共用 BitBrowser Profile 排他锁及同窗口复用。
 
 ### 爆款复刻
-- [ ] [CHG-20261208-004](../planned/CHG-20261208-004/change.md)（`PLANNED`，依赖 `CHG-20261208-001`、`002`）：
+- [ ] [CHG-20261208-004](../active/CHG-20261208-004/change.md)（`IMPLEMENTING`，依赖 `CHG-20261208-001`、`002`）：
   - 新增 `作品管理 / 复刻任务`（`work_replication_task` + `work_replication_item`）；
   - 支持内部同源极简微调与外部链接抓取双模式「一次配齐新增」，后台编排 `pending → material_preparing/material_failed → composing/compose_partial → publish_ready → publishing → completed/partial_completed/failed/cancelled`；
   - 支持缺量单独重试、降量发布与「发布」零跳转放行。

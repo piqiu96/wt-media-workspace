@@ -1,7 +1,7 @@
 ---
 id: CHG-20261208-003
 parent: delivery/milestones/M-operations-loop.md#互动管理
-status: IMPLEMENTING
+status: VERIFYING
 depends_on: ["CHG-20261208-002"]
 affected_repos: ["wt-media-cloud", "wt-media-agent", "wt-media-desktop", "wt-media-workspace"]
 risk: H
@@ -28,7 +28,14 @@ risk: H
 
 ## Done When
 
-- [ ] 四张新表迁移、互动 Service/Handler、共用 Profile 排他锁与作品投影全量重算通过 Go 单测及隔离 MySQL 回归；
-- [ ] `actions_json`（含 `target_from_step` 断点续跑、本人 `like / favorite` 校验）及同窗口复用通过 Agent 单测与隔离浏览器回归；
-- [ ] 共用 Vue 评论管理、互动任务、评论模板与作品速览弹窗完成并通过 `npm test`、`npm run build` 及本地无头 UI 走查；
-- [ ] 自动化验证证据回写本单后推进至 `VERIFYING`，真实平台评论读写实测列为待人工复核（不合并 `main`）。
+- [x] 互动表迁移、Service/Handler、共用 Profile 排他锁与作品投影全量重算通过 Go 单测及隔离 MySQL 回归。
+- [x] 分步校验、`target_from_step`、B 站原发布账号单次点赞、同窗口复用及原窗口人工续跑通过 Agent 单测和隔离浏览器回归。百家号点赞及两平台收藏需验证控件和回执后开放。
+- [x] 正式 Vue 评论管理、互动任务、评论模板与作品速览通过 Web 单测、构建和本地无头 UI 走查。
+- [x] 自动化已过，待人工真机复核。核实两平台评论和回复分页、原作者身份关联、写操作控件及回执，以及桌面原窗口的登录续跑。线上领取默认关闭，按已核实的平台启用。
+
+## 验证与本地提交
+
+- Cloud/Web `94755cd6a20fd99f21da33ad0a0c8c3e900579ab`。Cloud 79 个 Go 包通过，`go build ./...` 通过。隔离 MySQL 验证迁移全链新建重放、评论模板和权限、评论同步与投影、发布优先、丢失领取回执和同窗口交接、原窗口继续以及不确定明细旁路重试。Web 1,344 项、构建及评论、任务、作品速览和原窗口续跑的受控 Chromium 走查通过。
+- Agent `2fd7ac985e8783b61ba1031fc98a6ea6cf517373`。全量 1,090 项、隔离浏览器 109 项通过。Agent 与 Cloud 在开窗及提交前独立核验授权，已授权场景保留占用至可信关窗。
+- Desktop `0da3d16dce57a6445221029984ea5a38ac20e8ed`。565 项通过，6 项忽略。Cloud 业务、Cloud-Agent、Local Agent OpenAPI 及消费者锁对齐 `2026.12.08.3`，既有 24 项契约回归和六份 OpenAPI 校验通过。
+- 回退前先停用互动领取，待 Agent 以原租约结算并确认无活跃互动或同步窗口占用。Cloud-Agent 契约说明记录了排空查询。CHG-003 仅用隔离数据与夹具验证。
