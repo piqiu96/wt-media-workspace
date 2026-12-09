@@ -21,9 +21,9 @@
 | 组件 / 样式入口 | 职责边界（纯视图容器，不持有业务权限与接口调度） |
 | :--- | :--- |
 | `resource/ResourceOverlay.vue` | 统一 Dialog / Drawer 标题、间距、正文滚动、Footer 与提交中防误关保护 |
-| `resource/ResourceForm.vue` / `ResourceSection.vue` / `ResourceRepeaterCard.vue` | 纵向标签表单、详情/表单分区容器与外白内灰嵌套重复表单容器 |
+| `resource/ResourceForm.vue` / `ResourceSection.vue` / `ResourceRepeaterCard.vue` | 纵向标签表单（`14px/400` 字段标签）、全站统一左蓝竖条一级分块（纯标题，禁拼状态与字段）与外白内灰二级嵌套重复容器 |
 | `resource/ResourceDateTime.vue` / `ResourceDateRange.vue` | 统一日期时间与日期区间选择控件（底层复用 TDesign DatePicker） |
-| `resource/ResourceDetailPage.vue` / `ResourceDetailHeader.vue` | 独立详情页容器（唯一 `#alert` 槽与吸底返回）与三层信息页头身份摘要条 |
+| `resource/ResourceDetailPage.vue` | 独立详情页容器（纯单一页面标题、唯一 `#alert` 槽与吸底返回） |
 | `resource/ResourceNameLink.vue` | 统一实体点击触发器（严格零水平内边距，区分 `navigate` 路由跳转与 `preview` 原地弹层） |
 | `resource/ResourceSelectionToolbar.vue` / `ResourceRowActions.vue` | 表格多选批量栏 / 行内文字操作列（配 `opColumnWidth` 计算列宽） |
 | `resource/ResourceNotice.vue` / `ResourceEmptyState.vue` / `ResourceProgress.vue` | 静态轻说明与影响摘要 / 空态恢复入口 / 百分比与分子分母进度条 |
@@ -63,12 +63,14 @@
 ### 字体与字阶（CSS 逻辑像素）
 
 - **字体栈**：`-apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", Arial, sans-serif`；统计数字、配额、进度分子分母启用等宽数字（`tabular-nums`）。
-- **字号行高表**（严禁把可点击动作或表头缩小至 `10–11px`）：
+- **字号行高与克制字重表**（严禁把可点击动作或表头缩小至 `10–11px`；全站严格控制加粗密度，仅顶层标题与分块锚点用 `500`、统计大数字用 `500–600`，**严禁随手使用 `600/700` 或把标签/正文/链接/表头做成深色加粗**）：
   - 页面标题：`24px` / 行高 `34px` / 字重 `500`
-  - 弹层标题：`18px` / 字重 `500`；一级分区标题：`16px` / 行高 `24px` / 字重 `500`；二级子块标题：`14px` / 行高 `22px` / 字重 `500`
-  - 正文、表单输入值与路由跳转链接：`14px` / 行高 `24px` / 字重 `400`（表单及详情标签 `13px/500`）
-  - 表格表头与列表正文：`13px` / 行高 `22px`（高密度场景正文可用 `12px`，表头 `13px/500`）
-  - 辅助说明：`12px` / 行高 `20px`；统计大数字：`24–28px` / 字重 `600`
+  - 弹层标题：`18px` / 字重 `500`（须覆盖 TDesign 内部标题节点，防止回退 `600`）
+  - 一级分块标题（`ResourceSection`）：`16px` / 行高 `24px` / 字重 `500`；二级子块标题（`ResourceRepeaterCard`）：`14px` / 行高 `22px` / 字重 `500`
+  - 正文、表单输入值、路由跳转链接、表单字段标签（深主色）与详情描述标签（次级灰）：统一 `14px` / 行高 `22–24px` / 字重 **`400`**
+  - 表格表头（次级灰）、表格正文与筛选栏标签（次级灰）：`13px` / 行高 `22px` / 字重 **`400`**（高密度场景正文可用 `12px`；表头靠浅灰底与次级色区分，不叠加深色加粗）
+  - 按钮、状态徽标与业务标签：字重 **`400`**；辅助说明：`12px` / 行高 `20px` / 字重 `400`
+  - 统计卡大数字：`24–28px` / 字重 `500–600`（`tabular-nums`）
 
 ### 间距、尺寸与圆角阴影
 

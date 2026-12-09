@@ -18,7 +18,7 @@
 
 | 页面类型 | 标杆对照入口（`wt-media-cloud/web/`） | 核心对照点 |
 | :--- | :--- | :--- |
-| **全套公共组件活画廊** | `example/common/`（运行正式 `src/shared/ui/`） | 视觉 Token、列表、三层分层详情、短弹窗/嵌套抽屉、960px 选择器、批量进度与四态空状态 |
+| **全套公共组件活画廊** | `example/common/`（运行正式 `src/shared/ui/`） | 视觉 Token、列表、分层详情卡片、短弹窗/嵌套抽屉、960px 选择器、批量进度与四态空状态 |
 | **标准管理列表页** | `src/modules/publication/pages/PublishingPage.vue`（列表态） | 页头、统计卡、筛选栏、高级筛选、表格与右固定操作列 |
 | **标准短弹窗表单** | `src/modules/publication/components/PublishingRecoveryDialog.vue` | `ResourceOverlay`（居中 Dialog）+ `ResourceForm`、最小字段集、无免责勾选与统一底栏 |
 
