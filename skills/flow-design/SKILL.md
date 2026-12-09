@@ -20,8 +20,9 @@ description: 需求澄清与脑爆拷问（grill）、技术可行性探针、�
 2. **固化“防漏业务信息项”（归 `docs/product/`）**
    - 若需求新增或改变了核心业务语义，在所属模块产品文档中明确：**核心业务信息项表（必填/选填）+ 状态枚举全集 + 各状态可执行动作与异常红线**。不写数据库物理列名，不复述简单页面布局。
 
-3. **确立视觉与交互锚点（原型“转正即退役”制）**
-   - **常规功能迭代（80% 场景）**：不重复画原型！直接指定仓库内 1 个现成标杆 `.vue` 页面作为视觉参考，并遵循 `docs/standards/frontend/`（`visual-tokens.md` / `page-layout.md` / `interaction-feedback.md`）及 Cloud `web/src/shared/ui/` 公共组件。
+3. **确立视觉与交互锚点（标杆对照、视觉图翻译与原型退场）**
+   - **常规功能迭代（80% 场景）**：不重复画原型！直接对齐 `docs/standards/frontend/README.md` 登记的正式 `.vue` 黄金标杆页面，并严格遵循 `docs/standards/frontend/` 三张规范卡及 Cloud `web/src/shared/ui/` 公共组件。
+   - **基于视觉参考图设计（如 AI 生成图）**：执行「布局/权重/动作位置取自参考图 + 色值/控件严格映射本地规范」的三档翻译——现有组件能承载的直接复用；发现可跨模块复用的缺失模式时，先规划沉淀为 `src/shared/ui/` 新公共组件并同步到 `web/example/common/` 活画廊；纯装饰效果直接舍弃。
    - **0$\rightarrow$1 新模块或重度改版（20% 场景）**：在 Cloud `web/example/proto/` 直接复用正式公共组件 + Mock 数据搭建可点击原型验证状态流转（Loading / 空状态 / 报错）；**模块首个正式版上线后，对应 `proto/` 原型即退役删除**，后续演进以正式页面为准。
 
 4. **人工拍板门禁（Human Gate）**

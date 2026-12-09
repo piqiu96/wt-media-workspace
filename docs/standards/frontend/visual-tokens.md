@@ -2,7 +2,7 @@
 
 # 前端视觉与样式规范（Visual & Tokens）
 
-本卡仅规定 **CSS 复用层级、颜色/字号/间距 Token、组件视觉等级与样式红线**。前端双模架构见 [共源双模架构](../../engineering/architecture/frontend-dual-runtime.md)，页面分区与容器选型见 [页面布局规范](page-layout.md)，点击与反馈行为见 [交互与反馈规范](interaction-feedback.md)。离线公共视觉参考见 [common/index.html](https://github.com/piqiu96/wt-media-cloud/blob/main/web/example/common/index.html#foundations)（仅作原型展示，禁止业务工程直接 import）。
+本卡仅规定 **CSS 复用层级、颜色/字号/间距 Token、组件视觉等级与样式红线**。前端双模架构见 [共源双模架构](../../engineering/architecture/frontend-dual-runtime.md)，页面分区与容器选型见 [页面布局规范](page-layout.md)，点击与反馈行为见 [交互与反馈规范](interaction-feedback.md)。公共组件活画廊位于 Cloud [web/example/common/](https://github.com/piqiu96/wt-media-cloud/blob/main/web/example/common/README.md)（直接运行正式 `src/shared/ui/` 与主题样式，禁止保留与现行规范冲突的原生 HTML/CSS 示例）。
 
 ---
 
@@ -21,9 +21,10 @@
 | 组件 / 样式入口 | 职责边界（纯视图容器，不持有业务权限与接口调度） |
 | :--- | :--- |
 | `resource/ResourceOverlay.vue` | 统一 Dialog / Drawer 标题、间距、正文滚动、Footer 与提交中防误关保护 |
-| `resource/ResourceForm.vue` / `ResourceSection.vue` | 纵向标签表单与详情/表单分区容器（自适应单双列） |
+| `resource/ResourceForm.vue` / `ResourceSection.vue` / `ResourceRepeaterCard.vue` | 纵向标签表单、详情/表单分区容器与外白内灰嵌套重复表单容器 |
 | `resource/ResourceDateTime.vue` / `ResourceDateRange.vue` | 统一日期时间与日期区间选择控件（底层复用 TDesign DatePicker） |
-| `resource/ResourceDetailPage.vue` | 独立详情页通用标题、内容槽与含“返回”的固定 Footer |
+| `resource/ResourceDetailPage.vue` / `ResourceDetailHeader.vue` | 独立详情页容器（唯一 `#alert` 槽与吸底返回）与三层信息页头身份摘要条 |
+| `resource/ResourceNameLink.vue` | 统一实体点击触发器（严格零水平内边距，区分 `navigate` 路由跳转与 `preview` 原地弹层） |
 | `resource/ResourceSelectionToolbar.vue` / `ResourceRowActions.vue` | 表格多选批量栏 / 行内文字操作列（配 `opColumnWidth` 计算列宽） |
 | `resource/ResourceNotice.vue` / `ResourceEmptyState.vue` / `ResourceProgress.vue` | 静态轻说明与影响摘要 / 空态恢复入口 / 百分比与分子分母进度条 |
 | `feedback/*` (`toast` / `FeedbackDialog` / `FormError` / `FeedbackAlert` / `OperationProgressDialog`) | 全站统一反馈出口与有限批量现场进度结果弹窗 |
@@ -64,8 +65,8 @@
 - **字体栈**：`-apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", Arial, sans-serif`；统计数字、配额、进度分子分母启用等宽数字（`tabular-nums`）。
 - **字号行高表**（严禁把可点击动作或表头缩小至 `10–11px`）：
   - 页面标题：`24px` / 行高 `34px` / 字重 `500`
-  - 弹层标题：`18px` / 字重 `600`；分区标题：`16px` / 行高 `24px` / 字重 `500`
-  - 正文与表单输入值：`14px` / 行高 `24px` / 字重 `400`（表单及详情标签 `13px/500`）
+  - 弹层标题：`18px` / 字重 `500`；一级分区标题：`16px` / 行高 `24px` / 字重 `500`；二级子块标题：`14px` / 行高 `22px` / 字重 `500`
+  - 正文、表单输入值与路由跳转链接：`14px` / 行高 `24px` / 字重 `400`（表单及详情标签 `13px/500`）
   - 表格表头与列表正文：`13px` / 行高 `22px`（高密度场景正文可用 `12px`，表头 `13px/500`）
   - 辅助说明：`12px` / 行高 `20px`；统计大数字：`24–28px` / 字重 `600`
 
@@ -81,7 +82,10 @@
 
 1. **按钮层级**：
    - **Primary**：品牌蓝实心，**每个操作区最多 1 个**；
-   - **Secondary**：表单/弹窗/页脚辅助操作用中性浅灰实底深色字（其他区可用白底灰框）；
+   - **Secondary**：全站表单、筛选栏、弹层与吸底页脚的次按钮统一采用**中性浅灰无框填充（`#f2f4f7` 底 + 深色字）**，由布局/表单/弹层壳组件默认内置，禁止各页面手贴作用域类或混用白底蓝框/白底灰框；
+   - **实体链接双轨视觉（`ResourceNameLink` 唯一封装）**：
+     - **路由跳转（`navigate`）**：纯品牌蓝文字（字重 `400`，无底框、无图标、零水平内边距，悬停下划线）；
+     - **原地弹窗速览（`preview`）**：**中性浅灰微胶囊 + 右侧微预览图标**（默认 `#f2f4f7` 圆角微胶囊配深灰字与次灰图标，悬停转为极浅蓝底 `#eef4ff` + 品牌蓝字/图标），与彩底状态徽标天然区分；严禁在表格或描述表里裸用 `<t-button variant="text">` 充当实体链接；
    - **表单内嵌动作层级**：按归属层级区分视觉权重——字段级辅助用标签行右侧文字按钮、子项内添加用容器内轻量按钮、顶层列表新增用外层通栏虚线按钮、删除用容器右上角红字按钮，禁止将不同层级操作全部做成相同实底块堆叠；
    - **Text / 行操作**：常规可执行动作用清晰品牌蓝文字（无底框，悬停浅品牌底，完整 `32px` 热区，Loading 预留宽度防列跳动）；行内至多突出 1 个高频轻主按钮（浅品牌底+蓝字，置首位，“打开”不带前置图标）；
    - **Danger 两级区分**：列表行内/页面常规位置的“删除”一律用**红字透明底（悬停浅红底）**；仅在**最终确认 Dialog** 内使用红色实心按钮！
