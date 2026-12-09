@@ -27,7 +27,7 @@
 | `resource/ResourceNameLink.vue` | 统一实体点击触发器（严格零水平内边距，区分 `navigate` 路由跳转与 `preview` 原地弹层） |
 | `resource/ResourceSelectionToolbar.vue` / `ResourceRowActions.vue` | 表格多选批量栏 / 行内文字操作列（配 `opColumnWidth` 计算列宽） |
 | `resource/ResourceNotice.vue` / `ResourceEmptyState.vue` / `ResourceProgress.vue` | 静态轻说明与影响摘要 / 空态恢复入口 / 百分比与分子分母进度条 |
-| `feedback/*` (`toast` / `FeedbackDialog` / `FormError` / `FeedbackAlert` / `OperationProgressDialog`) | 全站统一反馈出口与有限批量现场进度结果弹窗 |
+| `feedback/*` (`toast` / `FeedbackDialog` / `FormError` / `FeedbackAlert` / `OperationProgressDialog`) | 全站统一反馈出口（`FeedbackAlert` 统一 `14px/22px` 柔和语义浅底、`8px` 圆角、行动入口右对齐无下划线）与有限批量现场进度结果弹窗 |
 | `styles/resource-data-table.css` | 显式 `resource-data-table` 接入的表格表头、边距、悬停与数值对齐适配 |
 
 ### 样式红线（Don't）
@@ -65,7 +65,7 @@
 - **字体栈**：`-apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", Arial, sans-serif`；统计数字、配额、进度分子分母启用等宽数字（`tabular-nums`）。
 - **字号行高与克制字重表**（严禁把可点击动作或表头缩小至 `10–11px`；全站严格控制加粗密度，仅顶层标题与分块锚点用 `500`、统计大数字用 `500–600`，**严禁随手使用 `600/700` 或把标签/正文/链接/表头做成深色加粗**）：
   - 页面标题：`24px` / 行高 `34px` / 字重 `500`
-  - 弹层标题：`18px` / 字重 `500`（须覆盖 TDesign 内部标题节点，防止回退 `600`）
+  - 弹层标题：`16px` / 行高 `24px` / 字重 `500`（居中弹窗顶栏紧凑 `52px` + 极淡底线 `#f0f2f5`，底栏 `#fafbfc` 浅灰底 + 极淡顶线明确分界，圆角 `10px`；须覆盖 TDesign 内部标题节点防止回退 `600`）
   - 一级分块标题（`ResourceSection`）：`16px` / 行高 `24px` / 字重 `500`；二级子块标题（`ResourceRepeaterCard`）：`14px` / 行高 `22px` / 字重 `500`
   - 正文、表单输入值、路由跳转链接、表单字段标签（深主色）与详情描述标签（次级灰）：统一 `14px` / 行高 `22–24px` / 字重 **`400`**
   - 表格表头（次级灰）、表格正文与筛选栏标签（次级灰）：`13px` / 行高 `22px` / 字重 **`400`**（高密度场景正文可用 `12px`；表头靠浅灰底与次级色区分，不叠加深色加粗）
@@ -90,7 +90,7 @@
      - **原地弹窗速览（`preview`）**：**中性浅灰微胶囊 + 右侧微预览图标**（默认 `#f2f4f7` 圆角微胶囊配深灰字与次灰图标，悬停转为极浅蓝底 `#eef4ff` + 品牌蓝字/图标），与彩底状态徽标天然区分；严禁在表格或描述表里裸用 `<t-button variant="text">` 充当实体链接；
    - **表单内嵌动作层级**：按归属层级区分视觉权重——字段级辅助用标签行右侧文字按钮、子项内添加用容器内轻量按钮、顶层列表新增用外层通栏虚线按钮、删除用容器右上角红字按钮，禁止将不同层级操作全部做成相同实底块堆叠；
    - **Text / 行操作**：常规可执行动作用清晰品牌蓝文字（无底框，悬停浅品牌底，完整 `32px` 热区，Loading 预留宽度防列跳动）；行内至多突出 1 个高频轻主按钮（浅品牌底+蓝字，置首位，“打开”不带前置图标）；
-   - **Danger 两级区分**：列表行内/页面常规位置的“删除”一律用**红字透明底（悬停浅红底）**；仅在**最终确认 Dialog** 内使用红色实心按钮！
+   - **Danger 三级统一红色语义（严禁灰底配红字）**：行内/卡片内文字删除用**红字透明底、悬停浅红底 `#fff0ed`**；页面/工具栏常规删除用**浅红底 `#fff0ed` + 红字（悬停 `#ffe2dc`）**；仅在**最终确认 Dialog** 内使用**红色实心 `#d54941` + 白字**；
    - **更多菜单**：TDesign Dropdown 白底轻框浮层（最小宽 `160px`，项高 `32px`），严禁用原生 `<details>` 撑高表格行。
 2. **状态徽标 vs 业务分类标签**：
    - **状态（业务/健康/任务）**：必须同时显示文字（禁止纯圆点），统一封装进 `<BusinessStatus>` / `StatusBadge` 按语义色渲染，禁止各页面手写颜色映射；**“停用/归档/已取消”属正常静态选择，一律用灰色浅底，严禁用红色**；
