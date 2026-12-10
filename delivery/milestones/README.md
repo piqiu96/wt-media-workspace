@@ -8,7 +8,7 @@
 
 | Milestone | 状态 | 当前关联活跃 CHG | 目标摘要 |
 | :--- | :--- | :--- | :--- |
-| [M-operations-loop 发布精简、作品升级、互动与复刻闭环](M-operations-loop.md) | `IN_PROGRESS` | [CHG-20261208-001](../active/CHG-20261208-001/change.md) | 4 个有序 CHG 切片：发布云端重构 → 定时/手动兜底与作品衰减升级 → 互动管理 0→1 → 爆款复刻 |
+| [M-platform-runtime 平台执行引擎统一重构（API / 浏览器双模）](M-platform-runtime.md) | `IN_PROGRESS` | [CHG-20261211-001](../active/CHG-20261211-001/change.md) | 3 阶段推进：底座与目录统一（含去比特强绑定、DOM 隔离区、B 站防 `-412` 与百度无窗指标/创作者身份）→ 真实平台探针与评论/互动 API 双模落地 → 按需扩展 |
 
 ## Milestone 维护与退场铁律
 
