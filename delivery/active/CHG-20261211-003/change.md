@@ -47,9 +47,12 @@ risk: H
   - `local_api/server.py` 顶部 `urlrequest` 经 `tests/test_patch_targets.py` 与 `tests/test_proxy_extract.py` 核实为 `proxy_extract_response` 冻结外网提取接缝（并非废弃导入），保留原状。
   - `wt-media-agent` 与 `wt-media-cloud` 变更统一提交在本地特性分支 `feat/platform-runtime-unification`，未推送远端、未提 PR，待用户晨间 Review 后合入。
 - **关联提交（本地分支 `feat/platform-runtime-unification`）**：
-  - `wt-media-agent`: `569f9e0`（`CHG-20261211-003`；前序 `468ffd9`、`618c8a5`）
+  - `wt-media-agent`: `569f9e0`（`CHG-20261211-003`）、`09e3c50`（线上实机验证捕获并修复 `AccountSessionStore.verify()` 与百度 `BaiduPublisher`/浏览器兜底双 ID 校验；前序 `468ffd9`、`618c8a5`）
   - `wt-media-cloud`: `f5ff9e6f`（`CHG-20261211-003`）
 - **实测验证结果**：
-  - `wt-media-agent`：`bash scripts/test.sh` -> **1,142/1,142 OK**（含 AST R1–R14、`test_patch_targets`、`LocalBrowserDriver` 真机无头 Chromium 启停、B 站 UPOS 直传、`platforms/xhs/` 全套）；独立运行 `tests/browser/` -> **130/130 OK**（exit 0）；`rg` 核实 `src/` 与 `scripts/` 零残余旧模块导入。
+  - `wt-media-agent`：`bash scripts/test.sh` -> **1,143/1,143 OK**（含 AST R1–R14、`test_patch_targets`、`AccountSessionStore` spec 约束、`BaiduPublisher` 双 ID 单测、`LocalBrowserDriver` 真机无头 Chromium 启停、B 站 UPOS 直传、`platforms/xhs/` 全套）；真实 Chromium 浏览器回归 `tests/browser/` **130/130 OK**（修复后复跑 `test_baidu_publisher_browser.py` **66/66 OK**）；`rg` 核实 `src/` 与 `scripts/` 零残余旧模块导入。
+  - **线上真实环境实机验证（本机 BitBrowser `B站_2级号` + `百家号_百变小灵`，零写操作，14/14 项全通）**：
+    - B 站：`LocalApiServer.account_check_response`（含匹配/不匹配）、无头 Cookie 捕获入库、`BilibiliApi.read_creator_archives()`（3 条真实作品 6 项指标）、`BilibiliPublicationChecker.check()`（0 开窗确认 `published`）、`BilibiliMetricsCollector`（连续 3 条作品 0 开窗无 `-412`，与列表指标一致）、`BilibiliApiInteractionDriver` WBI 评论同步、`member.bilibili.com/platform/upload/video/frame` 无头 DOM + `/x/vupre/web/archive/pre` 只读审计全部通过。
+    - 百家号：`LocalApiServer.account_check_response`（`app_id=1817205987310897` + `legacy_uid=4908760199` 双 ID 兼容）、无头 Cookie 捕获入库、视频列表发现、`BaiduPublicationChecker.check()`（0 开窗双 ID 均确认 `published`）、`BaiduMetricsCollector`（0 开窗双 ID 一致）、`BaiduApiInteractionDriver` 评论同步、创作者首页与 `edit?type=videoV2` 无头 DOM + `BaiduPublisher._verify_identity` 双 ID 审计全部通过。
   - `wt-media-cloud`：`go test ./internal/...` -> **全部包 OK**（exit 0）；`cd web && npm test` -> **186/186 文件、1,428/1,428 用例 OK**（exit 0）。
   - `wt-media-workspace`：5 项治理脚本（`docs/check.py`、`verify_delivery_governance.py`、`verify_skills.py`、`verify_ai_workspace.py`、`verify_m0_config.py`）全部退出 0。
