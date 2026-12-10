@@ -22,9 +22,10 @@
   - 合并 `clients/{baidu,bilibili}` 与 `platforms/{baidu,bilibili}`，消除全部跨平台 import 与裸 `urllib`；抽离 `baidu/bilibili` 投稿页元素选择器与原子操作至各自 `dom/` 目录；
   - 修复 B 站指标采集（`curl_cffi` + 真指纹 + 访客 `buvid3` + 复用所属 Profile 代理 + 随机抖动），将百度指标采集与百/B 站身份校验统一迁至 `DIRECT_API -> BROWSER_API`（恒无头），并通过实测探针修正百度创作者身份接口口径（冗余保留旧通行证 UID）。
 
-### 阶段二：真实平台探针与评论/互动 API 双模落地（待阶段一合入后切票）
-- 承接原 `M-operations-loop` 遗留的真实平台验收项：以授权测试账号完成 B 站评论/互动 API（WBI + CSRF + 收藏 + 创作者列表批量指标）与百家号创作者评论接口探针；
-- 以 `api.py` + 无头 `BROWSER_API` + 真实 `dom/interaction_page.py` 替换当前假 ARIA DOM 夹具实现，并完成真实平台评论同步、回复、置顶/取消置顶、删评、点赞/收藏与百家号自动预约真机验收。
+### 阶段二：真实平台探针与评论/互动 API 双模落地
+- [ ] [CHG-20261211-002](../active/CHG-20261211-002/change.md)（`VERIFYING`，同分支 `feat/platform-runtime-unification` 推进）：
+  - 以授权测试账号完成 B 站 WBI 评论读取与百家号创作者评论列表只读探针；
+  - 落地 `platforms/bilibili/wbi.py`、B 站/百家号评论与互动原子 API，升级 `InteractionLoop` 为无窗 `DIRECT_API` 优先 → 无头 `BROWSER_API` 自愈回刷双模执行，保留 `dom/interaction_page.py` 兼容回退。
 
 ### 阶段三：按需演进扩展（待阶段二稳定后按需立项）
 - 按实际业务量级择机接入：`LocalBrowserDriver` 完整落地、Cloud 代理管理 `usage_type = anonymous_pool` 接入 `ProxyResolver`、B 站 `DIRECT_API`（参考 `biliup` UPOS）可选高速投稿、小红书（`platforms/xhs/`）适配开放。
