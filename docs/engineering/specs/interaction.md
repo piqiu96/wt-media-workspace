@@ -56,7 +56,8 @@ flowchart LR
 | 关键字段 | 类型 / 说明 |
 | :--- | :--- |
 | `id`, `team_id`, `operator_id`, `platform`, `name` | 主键、团队、执行人（本机执行归属单人）、平台与任务名称 |
-| `interval_seconds` | `INT UNSIGNED NOT NULL DEFAULT 10`，明细间默认冷却间隔（可在新增配置时按需调整） |
+| `interval_seconds` | `INT UNSIGNED NOT NULL DEFAULT 10`，作品间默认冷却间隔（可在新增配置时按需调整） |
+| `step_interval_seconds` | `INT UNSIGNED NOT NULL DEFAULT 3`，单条明细内动作步间默认固定间隔秒数（可在单条互动流中覆写） |
 | `total_count`, `completed_count`, `failed_count` | 明细总数、成功数、失败数（列表直观展示 `8/10` 进度） |
 | `status` | `pending`（待执行）/ `queued`（排队中）/ `running`（执行中）/ `awaiting_human`（等待人工）/ `completed`（已完成）/ `partial_completed`（部分完成）/ `failed`（执行失败）/ `cancelled`（已取消） |
 | `request_key`, `revision`, `started_at`, `finished_at` | 幂等防重、乐观锁与起止时间 |
@@ -103,7 +104,7 @@ flowchart LR
 | 关键字段 | 类型 / 说明 |
 | :--- | :--- |
 | `id`, `team_id`, `scope`, `owner_id` | `scope` 为 `team`（团队公共，由高级运营/管理员维护，全团队只读选用）或 `personal`（个人私有，归 `owner_id` 本人维护与可见） |
-| `category_id`, `template_type` | `category_id=0` 表示通用；`template_type` 为 `reply`（快捷回复）或 `first_comment`（首评引导） |
+| `platform`, `category_id`, `template_type` | `platform` 可空/空串表示全平台通用，`category_id=0` 表示通用（仅作快捷筛选，不做强匹配拦截）；`template_type` 为 `reply`（快捷回复）或 `first_comment`（首评引导） |
 | `title`, `content`, `enabled`, `revision` | 模板短标题、话术正文、启停状态与乐观锁 |
 
 索引：`(team_id, scope, owner_id, category_id, enabled)`；支持通过「复制」接口将一条团队公共评论模板克隆为当前用户的 `scope='personal'` 私有模板做个性化微调。
