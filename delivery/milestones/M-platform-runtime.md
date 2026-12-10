@@ -1,6 +1,6 @@
 # M-platform-runtime：平台执行引擎统一重构（API / 浏览器双模）
 
-- **状态**：`IN_PROGRESS`（当前切片：[CHG-20261211-001](../active/CHG-20261211-001/change.md)；本阶段完结签收后即退场删除）
+- **状态**：`IN_PROGRESS`（全部三阶段切片 `CHG-20261211-001` / `002` / `003` 已进入 `VERIFYING`，待分支 `feat/platform-runtime-unification` Review 签收合入后退场）
 
 ## 1. 关联基线
 
@@ -27,5 +27,10 @@
   - 以授权测试账号完成 B 站 WBI 评论读取与百家号创作者评论列表只读探针；
   - 落地 `platforms/bilibili/wbi.py`、B 站/百家号评论与互动原子 API，升级 `InteractionLoop` 为无窗 `DIRECT_API` 优先 → 无头 `BROWSER_API` 自愈回刷双模执行，保留 `dom/interaction_page.py` 兼容回退。
 
-### 阶段三：按需演进扩展（待阶段二稳定后按需立项）
-- 按实际业务量级择机接入：`LocalBrowserDriver` 完整落地、Cloud 代理管理 `usage_type = anonymous_pool` 接入 `ProxyResolver`、B 站 `DIRECT_API`（参考 `biliup` UPOS）可选高速投稿、小红书（`platforms/xhs/`）适配开放。
+### 阶段三：按需演进扩展与旧代码退场
+- [ ] [CHG-20261211-003](../active/CHG-20261211-003/change.md)（`VERIFYING`，同分支 `feat/platform-runtime-unification` 推进）：
+  - 旧代码退场（删除冗余 `services/browser/http.py`、清理过期导入）；
+  - `LocalBrowserDriver` 完整落地与真机 Chromium 测试；
+  - Cloud 代理管理 `usage_type = anonymous_pool` + Agent `AnonymousPoolProxyResolver` 接线；
+  - B 站 UPOS `DIRECT_API` 可选高速投稿 + 创作者列表批量指标；
+  - 小红书（`platforms/xhs/`）完整对称自治包开放（零改动 `runner/`）。
