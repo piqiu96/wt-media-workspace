@@ -33,7 +33,7 @@ description: 在干净独立上下文或只读子 Agent 中对已完成单测与
    - Local Agent 改动是否守住了 `main_user_id` 校验、不落盘 Agent Token、外部结果不明进入 `RESULT_UNKNOWN` 不盲目自动重试？
    - Desktop Sidecar / 打包改动是否兼顾了 Windows x64 与 macOS 双架构路径、未破坏用户数据目录与运行时 `cloud.base_url` 注入？
 5. **前端与代码质量**：
-   - 是否复用了 `shared/ui` 与语义 Token（无硬编码色值与暴力 `!important`）？注释是否干净无历史过程废话？
+   - 是否严格遵循 `docs/standards/frontend/` 三张规范卡（复用 `shared/ui` 与语义 Token、表单控件/层级/文案克制、无越权样式覆写）？注释是否干净无历史过程废话？
 
 ---
 

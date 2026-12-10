@@ -67,7 +67,7 @@ flowchart LR
 
 | 表 | 关键字段 | 说明 |
 | :--- | :--- | :--- |
-| **`work_replication_task`**（复刻总单） | `id`, `team_id`, `operator_id`, `mode`（`internal / external`）, `source_work_id`（内部复刻）, `source_url`（外部复刻）, `category_id`, `target_platform`, `compose_strategy_id`, `target_count`, `content_preset_json`（AI 微调方式、封面模板、预览开关等一次配齐配置）, `material_id`, `compose_batch_id`, `publication_batch_id`, `status`, `has_exception`（异常角标布尔）, `composed_count`, `published_count`, `revision`, `request_key` | 记录整次复刻的目标、预设与三段总进度；三组计数独立维护，不覆盖 `target_count` |
+| **`work_replication_task`**（复刻总单） | `id`, `team_id`, `operator_id`, `mode`（`internal / external`）, `source_work_id`（内部复刻，强制同平台禁止跨平台）, `source_url`（外部复刻）, `category_id`, `target_platform`, `compose_strategy_id`, `target_count`, `content_preset_json`（`copywriting_style_id`、`cover_mode: direct \| template`、可选 `cover_template_id` 与业务底图 `background_image_asset_id`）, `material_id`, `compose_batch_id`, `publication_batch_id`, `status`, `has_exception`（异常角标布尔）, `composed_count`, `published_count`, `revision`, `request_key` | 记录整次复刻的目标、预设与三段总进度；新建支持 `start_immediately` 直接进入 `material_preparing`（兼容历史 `pending` 记录）；三组计数独立维护，不覆盖 `target_count` |
 | **`work_replication_item`**（复刻明细行） | `id`, `replication_task_id`, `item_order`, `media_account_id`, `platform_account_uid`, `compose_task_id`, `composite_output_id`, `publication_task_id`, `status`, `error_message` | 对应目标成片数的 N 条明细行，精准映射每条的「目标账号 ↔ 合成任务 ↔ 成片 ↔ 发布任务」；**核心用途**是让合成部分失败时能定位并**单独重试失败行**，或在「降量发布」时把失败行剔除、仅拿成功行配对原定账号组装发布批次 |
 
 ---
@@ -130,10 +130,14 @@ flowchart TD
 ```
 
 关键工程约束：
-1. **素材准备阶段**：内部复刻优先通过 `production` Service 校验原 `material_id` 文件是否存在；若已过期清理则尝试按原链接重抓，失败转 `material_failed` 等待运营「重试」或「上传素材」。外部复刻直接调 `discovery` 抓取解析。
-2. **合成与自动配内容阶段**：调用 `production` Service 创建关联 `compose_batch_id`；合成全部完成后，自动调用 `publish` 的批量 AI 文案与封面渲染能力生成候选配置，并直接创建一条 `source_type='replication'` 的待发 `publication_batch`（自动为所选成片加上**软预占**），复刻单转入 `publish_ready`。
-3. **缺量降量事务**：当部分合成项失败转入 `compose_partial` 时，运营点「降量发布」将失败的 `work_replication_item` 标为 `dropped`，仅以成功成片组装 `publication_batch`，同时保留 `work_replication_task.target_count` 原值。
-4. **发布态角标与终态同步**：复刻单进入 `publishing` 后，动态聚合关联 `publication_batch` 的任务状态——存在 `failed / awaiting_human / uncertain` 时置 `has_exception=1`；当关联发布批次进入 `ended` 且无未决任务时，按 `published_count` 与 `target_count` 比较原子收敛为 `completed`、`partial_completed` 或 `failed`（人工取消为 `cancelled`）。
+1. **同平台与发起即开跑**：内部复刻（`mode='internal'`）强校验 `target_platform == source_work.platform`（禁止跨平台复刻）。`POST /work-replication` 支持 `start_immediately=true`，事务内创建即置 `status='material_preparing', operation='material'`（无需再点一次启动，历史 `pending` 记录仍兼容）。
+2. **素材准备阶段**：内部复刻优先通过 `production` Service 校验原 `material_id` 文件是否存在；若已过期清理则尝试按原链接重抓，失败转 `material_failed` 等待运营「重试」或「上传素材」。外部复刻直接调 `discovery` 抓取解析。
+3. **合成与自动配内容阶段**：调用 `production` Service 创建关联 `compose_batch_id`；合成全部完成后，调用 `publish` 批量准备候选内容：
+   - **批量 AI 标题生成**：将本次待生成的 N 条成片合并为 1 次批量 LLM 请求生成 N 个差异化标题（模板合成模式下同步生成封面短标题，直接用图模式下不生成封面短标题）；内部同平台复刻默认直接复用原作品发布记录的标签/话题，外部复刻由 AI 补齐标签/话题；
+   - **双模式封面渲染**：`cover_mode='direct'` 时直接基于每条新合成成片缩略图自动居中裁齐目标平台双比例封面；`cover_mode='template'` 时按所选模板渲染（若为业务底图模板且指定了 `background_image_asset_id` 则使用该图片库底图，否则使用新合成成片缩略图）；
+   - 准备就绪后创建 `source_type='replication'` 的待发 `publication_batch`（加软预占），复刻单转入 `publish_ready`。
+4. **缺量降量事务**：当部分合成项失败转入 `compose_partial` 时，运营点「按现有 N 条发布」（降量发布）将失败的 `work_replication_item` 标为 `dropped`，仅以成功成片组装 `publication_batch`，同时保留 `work_replication_task.target_count` 原值。
+5. **发布态角标与终态同步**：复刻单进入 `publishing` 后，动态聚合关联 `publication_batch` 的任务状态——存在 `failed / awaiting_human / uncertain` 时置 `has_exception=1`；当关联发布批次进入 `ended` 且无未决任务时，按 `published_count` 与 `target_count` 比较原子收敛为 `completed`、`partial_completed` 或 `failed`（人工取消为 `cancelled`）。
 
 ---
 
