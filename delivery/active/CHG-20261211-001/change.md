@@ -1,7 +1,7 @@
 ---
 id: CHG-20261211-001
 parent: delivery/milestones/M-platform-runtime.md#阶段一底座收敛与目录重构
-status: IMPLEMENTING
+status: VERIFYING
 depends_on: []
 affected_repos: ["wt-media-agent", "wt-media-workspace"]
 risk: H
@@ -28,21 +28,28 @@ risk: H
 
 ### 按序执行任务
 
-- [ ] **Task 1 (`wt-media-agent`)：抽象浏览器驱动层 `drivers/browser/`** — 定义 `BrowserRuntimeDriver` / `EnvironmentProfile` 协议，适配 `BitBrowserDriver`，预留 `local_chromium.py`，统一 `BrowserSession` 与 `ProfileReadSession`。验证：`PYTHONPATH=src .venv/bin/python -m unittest tests/test_bitbrowser_runtime.py tests/test_local_account_check.py`。
-- [ ] **Task 2 (`wt-media-agent`)：建立公共平台底座 `platforms/core/`** — 实现 `contracts.py`、`execution.py`（四类模式与通用 `ApiFirstFallback`）、`api_client.py`（`BasePlatformApiClient` 支持 `curl_cffi` GET/POST/Form/JSON + 双模 `HttpTransport` 注入 + 风控码归一化）、`proxy_resolver.py`（`ProfileProxyResolver`）、`dom_operator.py`、`errors.py`、`registry.py`（`PlatformRegistry` 收口 6 处分散白名单）。
-- [ ] **Task 3 (`wt-media-agent`)：合并 `clients/{baidu,bilibili}` 与 `platforms/{baidu,bilibili}` 并抽离 `dom/`** — 将原 `clients/baidu/*`、`clients/bilibili/*`、`clients/platform_identity.py`、`clients/platform_urls.py` 迁入对称的 `platforms/{baidu,bilibili}/`（`manifest / api / rules / dom/{selectors,publish_page,interaction_page} / adapter`）；抽离投稿选择器与原子操作至各自 `dom/`；互动公共基类迁入 `platforms/core/`，消灭跨平台导入。验证：`bash scripts/test.sh`。
-- [ ] **Task 4 (`wt-media-agent`)：修复 B 站指标防 `-412` 与百度指标无窗化** — B 站指标迁入 `platforms/bilibili/` 并叠加所属 Profile 代理 + 防 `-412` 四件套；百度指标接入 `AccountSessionStore` + `ApiFirstFallback`（无窗 `DIRECT_API` 优先、失效无头 `BROWSER_API` 自愈回刷）；`runner/work_metrics.py` 改走 `PlatformRegistry` 消除硬编码平台分支。验证：`PYTHONPATH=src .venv/bin/python -m unittest tests/test_work_metrics.py`。
-- [ ] **Task 5 (`wt-media-agent`)：统一身份校验（4 合 1）与百度创作者身份口径修正** — 15 分钟只读探针确认 `baijiahao.baidu.com/builder/app/appinfo` 及创作者状态字段；统一 `local_api` 与 `platforms/` 全部身份校验走 `<platform>/api.py`（`DIRECT_API -> BROWSER_API` 恒无头），淘汰裸 `urllib` 与重复 CDP fetch；冗余保留 `legacy_uid`。验证：`bash scripts/test.sh` + `tests/browser/` + 补齐 `tests/test_dependency_boundaries.py`。
-- [ ] **Task 6 (`wt-media-agent` & `wt-media-workspace`)：同步仓内索引文档** — 更新 `wt-media-agent/AGENT-INDEX.md` 与 `DIRECTORY_MAP.md`，通过 Workspace 门禁 `python3 scripts/docs/check.py && python3 scripts/verify/verify_ai_workspace.py`。
+- [x] **Task 1 (`wt-media-agent`)：抽象浏览器驱动层 `drivers/browser/`** — 定义 `BrowserRuntimeDriver` / `EnvironmentProfile` 协议，适配 `BitBrowserDriver`，预留 `local_chromium.py`，统一 `BrowserSession` 与 `ProfileReadSession`。验证：`PYTHONPATH=src .venv/bin/python -m unittest tests/test_bitbrowser_runtime.py tests/test_local_account_check.py`。
+- [x] **Task 2 (`wt-media-agent`)：建立公共平台底座 `platforms/core/`** — 实现 `contracts.py`、`execution.py`（四类模式与通用 `ApiFirstFallback`）、`api_client.py`（`BasePlatformApiClient` 支持 `curl_cffi` GET/POST/Form/JSON + 双模 `HttpTransport` 注入 + 风控码归一化）、`proxy_resolver.py`（`ProfileProxyResolver`）、`dom_operator.py`、`errors.py`、`registry.py`（`PlatformRegistry` 收口 6 处分散白名单）。
+- [x] **Task 3 (`wt-media-agent`)：合并 `clients/{baidu,bilibili}` 与 `platforms/{baidu,bilibili}` 并抽离 `dom/`** — 将原 `clients/baidu/*`、`clients/bilibili/*`、`clients/platform_identity.py`、`clients/platform_urls.py` 迁入对称的 `platforms/{baidu,bilibili}/`（`manifest / api / rules / dom/{selectors,publish_page,interaction_page} / adapter`）；抽离投稿选择器与原子操作至各自 `dom/`；互动公共基类迁入 `platforms/core/`，消灭跨平台导入。验证：`bash scripts/test.sh`。
+- [x] **Task 4 (`wt-media-agent`)：修复 B 站指标防 `-412` 与百度指标无窗化** — B 站指标迁入 `platforms/bilibili/` 并叠加所属 Profile 代理 + 防 `-412` 四件套；百度指标接入 `AccountSessionStore` + `ApiFirstFallback`（无窗 `DIRECT_API` 优先、失效无头 `BROWSER_API` 自愈回刷）；`runner/work_metrics.py` 改走 `PlatformRegistry` 消除硬编码平台分支。验证：`PYTHONPATH=src .venv/bin/python -m unittest tests/test_work_metrics.py`。
+- [x] **Task 5 (`wt-media-agent`)：统一身份校验（4 合 1）与百度创作者身份口径修正** — 统一 `local_api` 与 `platforms/` 全部身份校验走 `<platform>/api.py`（`DIRECT_API -> BROWSER_API` 恒无头），淘汰裸 `urllib` 与重复 CDP fetch；已实现百家号创作者 `appinfo` 解析与 `legacy_uid` 冗余保留（注：真实授权账号在线只读探针待用户显式 opt-in 确认后复核实机响应字段）。验证：`bash scripts/test.sh` + `tests/browser/` + 补齐 `tests/test_dependency_boundaries.py`。
+- [x] **Task 6 (`wt-media-agent` & `wt-media-workspace`)：同步仓内索引文档** — 更新 `wt-media-agent/AGENT-INDEX.md` 与 `DIRECTORY_MAP.md`，通过 Workspace 门禁 `python3 scripts/docs/check.py && python3 scripts/verify/verify_ai_workspace.py`。
 
 ## Done When
 
-- [ ] `wt-media-agent` 内 `clients/` 仅保留 `cloud/`、`transfer/`；第三方平台能力 100% 对称收敛在 `platforms/{core,baidu,bilibili}/`，浏览器引擎抽象在 `drivers/browser/`，AST 边界测试证实零跨平台 import、零裸 `urllib` 调平台、选择器全部收敛在 `platforms/<platform>/dom/`。
-- [ ] 百度作品指标在已有有效 `AccountSessionStore` 缓存时可零开窗经 `DIRECT_API` 完成采集，缓存失效时自动降级无头 `BROWSER_API` 并回刷缓存；B 站指标走 `curl_cffi` + 完整 Chrome 指纹 + 访客 `buvid3` + 所属 Profile 代理 + 抖动限速。
-- [ ] 百度/B 站账号身份校验在 `local_api` 与各业务执行链完全复用同一套 `<platform>/api.py` 协议；百度创作者接口实测验证通过并按创作者主 ID/昵称/头像返回（含可选 `legacy_uid` 冗余）。
-- [ ] `wt-media-agent` 全量 `bash scripts/test.sh`、隔离浏览器测试 `tests/browser/` 及 Workspace 治理门禁全部退出 0。
+- [x] `wt-media-agent` 内 `clients/` 仅保留 `cloud/`、`transfer/`；第三方平台能力 100% 对称收敛在 `platforms/{core,baidu,bilibili}/`，浏览器引擎抽象在 `drivers/browser/`，AST 边界测试证实零跨平台 import、零裸 `urllib` 调平台、选择器全部收敛在 `platforms/<platform>/dom/`。
+- [x] 百度作品指标在已有有效 `AccountSessionStore` 缓存时可零开窗经 `DIRECT_API` 完成采集，缓存失效时自动降级无头 `BROWSER_API` 并回刷缓存；B 站指标走 `curl_cffi` + 完整 Chrome 指纹 + 访客 `buvid3` + 所属 Profile 代理 + 抖动限速。
+- [ ] 百度/B 站账号身份校验在 `local_api` 与各业务执行链完全复用同一套 `<platform>/api.py` 协议；百度创作者接口代码与单测已就位（含可选 `legacy_uid` 冗余），真实授权账号实测只读探针待用户显式 opt-in 确认。
+- [x] `wt-media-agent` 全量 `bash scripts/test.sh`、隔离浏览器测试 `tests/browser/` 及 Workspace 治理门禁全部退出 0。
 
 ## 执行期补充与验收记录
 
-- **执行期补充约束**：无
-- **实测验证结果**：待填写
+- **代码提交**：`wt-media-agent` 分支 `feat/platform-runtime-unification` 提交 `468ffd9`（103 files changed）。
+- **执行期补充约束**：
+  - 按 `wt-media-agent/AGENT-INDEX.md` 边界，未在未经用户显式 opt-in 授权的情况下连接本机真实 BitBrowser 窗口或请求外部百家号真实账号；`platforms/baidu/identity.py` 已实现 `APPINFO_URL` 创作者优先 + `logininfo` 自动回退 + `legacy_uid` 冗余字段，待用户指定测试 Profile 授权后即可执行只读探针复核。
+  - 在 `tests/test_dependency_boundaries.py` 新增 `R13`（禁止 `platforms/<p1>` 跨平台导入 `platforms/<p2>`）与 `R14`（禁止 `platforms/<platform>/dom/` 之外调用 Playwright 选择器）及对应反向对照组。
+- **实测验证结果**：
+  - `cd ../wt-media-agent && PYTHONPATH=src .venv/bin/python -m unittest tests/test_dependency_boundaries.py`：40/40 通过（exit 0，含 R1–R14 及对照组）。
+  - `cd ../wt-media-agent && bash scripts/test.sh`：1,122/1,122 通过（exit 0，耗时 54.355s）。
+  - `cd ../wt-media-agent && PYTHONPATH=src .venv/bin/python -m unittest discover -s tests/browser`：130/130 通过（exit 0，耗时 227.292s）。
+  - `python3 scripts/docs/check.py && python3 scripts/verify/verify_delivery_governance.py && python3 scripts/verify/verify_ai_workspace.py`：全部退出 0。

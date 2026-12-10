@@ -16,7 +16,7 @@
 ## 2. 本阶段 CHG 切片（三阶段有序推进）
 
 ### 阶段一：底座收敛与目录重构
-- [ ] [CHG-20261211-001](../active/CHG-20261211-001/change.md)（`IMPLEMENTING`，纯 `wt-media-agent` 内部重构，零跨仓契约破坏）：
+- [ ] [CHG-20261211-001](../active/CHG-20261211-001/change.md)（`VERIFYING`，纯 `wt-media-agent` 内部重构，零跨仓契约破坏）：
   - 抽象 `drivers/browser/`（包装现有 `BitBrowserClient`，预留 `LocalBrowserDriver`）；
   - 建立 `platforms/core/`（`BasePlatformApiClient` + 双模 `HttpTransport`、`ProxyResolver`、`DomOperator`、降级编排器、`PlatformRegistry`）；
   - 合并 `clients/{baidu,bilibili}` 与 `platforms/{baidu,bilibili}`，消除全部跨平台 import 与裸 `urllib`；抽离 `baidu/bilibili` 投稿页元素选择器与原子操作至各自 `dom/` 目录；
