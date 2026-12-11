@@ -22,7 +22,7 @@ risk: H
    - 基于实机只读探针（`GET member.bilibili.com/x/web/archives?status=pubed` 返回 `code=0` 及全量 6 项指标）新增 `BilibiliApi.read_creator_archives()`；
    - 新增 `platforms/bilibili/direct_publisher.py`（UPOS 分片直传 + 封面上传 + `/x/vu/web/add/v3` 提交，具备 `bili_jct` 校验、预约 `dtime` 与 `result_uncertain` 保护），挂接至 `BilibiliPublisher.publish(..., method=PublishMethod.API)`（默认仍保持 `PublishMethod.BROWSER`）。
 5. **小红书自治平台包 `platforms/xhs/` 开放 (`wt-media-agent`)**：
-   - 对称落地 `platforms/xhs/{manifest,rules,api,identity,metrics,publisher,publication_check,interaction,adapter}.py` 与 `platforms/xhs/dom/{selectors,publish_page,interaction_page}.py`，注册至 `PlatformRegistry`、`account_cookie.DOMAINS` 与 `local_api` 账号检查，证实扩展新平台**零改动 `runner/`**。
+   - 对称落地 `platforms/xhs/{manifest,rules,api,identity,metrics,publisher,publication_check,interaction,adapter}.py` 与 `platforms/xhs/dom/{selectors,publish_page,interaction_page}.py`，注册至 `PlatformRegistry`、`account_cookie.DOMAINS` 与 `local_api` 账号检查；当前作为独立平台包骨架交付（Cloud 侧发布/指标/互动协议待业务正式启用小红书时按需接入），证实扩展新平台**零改动 `runner/`**。
 
 ### 按序执行任务
 
@@ -43,14 +43,20 @@ risk: H
 
 ## 执行期补充与验收记录
 
-- **执行期补充约束**：
+- **执行期补充与 PR 评审返工**：
   - `local_api/server.py` 顶部 `urlrequest` 经 `tests/test_patch_targets.py` 与 `tests/test_proxy_extract.py` 核实为 `proxy_extract_response` 冻结外网提取接缝（并非废弃导入），保留原状。
-  - `wt-media-agent` 与 `wt-media-cloud` 变更统一提交在本地特性分支 `feat/platform-runtime-unification`，未推送远端、未提 PR，待用户晨间 Review 后合入。
+  - **PR 评审返工（`cloud #67` / `agent #25` / `workspace #94`）**：
+    - `wt-media-cloud`：修复已绑定代理切换 `anonymous_pool` 的状态机漏洞（409 `23010`）、将匿名池健康与有效期过滤下推至 SQL `WHERE`（在 `LIMIT` 之前）、补齐 OpenAPI 契约（`proxies.openapi.yaml`、`anonymous-proxies.openapi.yaml`、`compatibility.openapi.yaml`）并将契约修订号统一推进至 `2026.12.11.1`。
+    - `wt-media-agent`：
+      - 跨平台与 `LocalBrowserDriver`：Linux 默认附加 `--no-sandbox` / `--disable-dev-shm-usage`（修复 CI `code -6` 崩溃）、Windows 增加 `CREATE_NO_WINDOW` 与多级浏览器发现、`browser.executable_path` 配置与 OS 匹配 Chrome UA、启动 stderr 诊断落盘、`Components.close()` 回收子进程、显式拒绝认证代理；抽取跨平台 `runtime/fs.py:write_private_file()` 并新增 AST 守护规则 **R15**。
+      - 风控与隔离：`InteractionLoop._execute_api_steps` 仅对写前/鉴权失效（`auth_refreshable=True`）降级刷新会话，写操作遇风控/限流码立即停止禁止重试；`BaiduMetricsCollector` 与 `XhsMetricsCollector` 统一在 `profile_operations` 非阻塞互斥锁内执行 `DIRECT_API -> BROWSER_API`；`AnonymousPoolProxyResolver` 缓存空池结果并将外部拉取移出锁外。
+      - 平台一致性：百度身份校验统一收敛至 `/builder/app/appinfo`（`app_id` 唯一真相源，移除 `logininfo` / `legacy_uid` 兜底）；全仓收口 `PlatformId` / `PLATFORM_COOKIE_DOMAINS` 共享常量；补齐 `DomOperator`（`timeout_ms`/`fill_unique`/`click_unique`）、`XhsInteractionAdapter` 24 位 Hex ID 校验及 `BilibiliDirectPublisher` 提交前全量参数与 UPOS 主机白名单校验（含 `cover43` 与 `creation_statement`）。
+    - `wt-media-workspace`：同步推进 `config/contract-map.yaml` 至 `2026.12.11.1`，更新 `platform-runtime.md` 与 `0001-platform-runtime-unification.md` 口径。
 - **关联提交（本地分支 `feat/platform-runtime-unification`）**：
   - `wt-media-agent`: `569f9e0`（`CHG-20261211-003`）、`09e3c50`（线上实机验证捕获并修复 `AccountSessionStore.verify()` 与百度 `BaiduPublisher`/浏览器兜底双 ID 校验；前序 `468ffd9`、`618c8a5`）
   - `wt-media-cloud`: `f5ff9e6f`（`CHG-20261211-003`）
 - **实测验证结果**：
-  - `wt-media-agent`：`bash scripts/test.sh` -> **1,143/1,143 OK**（含 AST R1–R14、`test_patch_targets`、`AccountSessionStore` spec 约束、`BaiduPublisher` 双 ID 单测、`LocalBrowserDriver` 真机无头 Chromium 启停、B 站 UPOS 直传、`platforms/xhs/` 全套）；真实 Chromium 浏览器回归 `tests/browser/` **130/130 OK**（修复后复跑 `test_baidu_publisher_browser.py` **66/66 OK**）；`rg` 核实 `src/` 与 `scripts/` 零残余旧模块导入。
+  - `wt-media-agent`：`bash scripts/test.sh` -> **1,159/1,159 OK**（含 AST R1–R15、`test_patch_targets`、`test_platform_runtime_rework`、`LocalBrowserDriver` 跨平台与真机无头 Chromium 启停、B 站 UPOS 直传、`platforms/xhs/` 全套）；真实 Chromium 浏览器回归 `tests/browser/` **130/130 OK**；`rg` 核实 `src/` 除 `runtime/constants.py` 外零散落平台字符串字面量且零残余旧模块导入。
   - **线上真实环境实机验证（本机 BitBrowser `B站_2级号` + `百家号_百变小灵`，零写操作，14/14 项全通）**：
     - B 站：`LocalApiServer.account_check_response`（含匹配/不匹配）、无头 Cookie 捕获入库、`BilibiliApi.read_creator_archives()`（3 条真实作品 6 项指标）、`BilibiliPublicationChecker.check()`（0 开窗确认 `published`）、`BilibiliMetricsCollector`（连续 3 条作品 0 开窗无 `-412`，与列表指标一致）、`BilibiliApiInteractionDriver` WBI 评论同步、`member.bilibili.com/platform/upload/video/frame` 无头 DOM + `/x/vupre/web/archive/pre` 只读审计全部通过。
     - 百家号：`LocalApiServer.account_check_response`（`app_id=1817205987310897` + `legacy_uid=4908760199` 双 ID 兼容）、无头 Cookie 捕获入库、视频列表发现、`BaiduPublicationChecker.check()`（0 开窗双 ID 均确认 `published`）、`BaiduMetricsCollector`（0 开窗双 ID 一致）、`BaiduApiInteractionDriver` 评论同步、创作者首页与 `edit?type=videoV2` 无头 DOM + `BaiduPublisher._verify_identity` 双 ID 审计全部通过。

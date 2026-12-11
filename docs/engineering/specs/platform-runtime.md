@@ -33,7 +33,7 @@ flowchart LR
 | 层级 | 模式枚举 | 触发方式与窗口形态 | 底层实现 | 典型适用场景 |
 | :--- | :--- | :--- | :--- | :--- |
 | **Mode A** | `DIRECT_API` | **系统自动 · 无浏览器窗口** | 公共 `BasePlatformApiClient`（`curl_cffi` + 账号环境代理 + 指纹头 + 本地加密 CK 缓存） | 身份校验、原稿核验、作品指标、评论同步、风控可控的评论/点赞写操作 |
-| **Mode B1** | `BROWSER_API` | **系统自动 · 恒定无头**（若只读复用运营已开窗则不干扰原窗） | 无头启动托管浏览器 → 同源页内 `page.request` / `page.evaluate(fetch)` 调 JSON 接口，**顺带回刷加密 CK 缓存** | `DIRECT_API` CK 过期、缺失风控 Cookie、遇 `-412`/`-352` 或强前端动态签名（如小红书 `x-s`）时自动降级，**不碰脆弱 DOM** |
+| **Mode B1** | `BROWSER_API` | **系统自动 · 恒定无头**（若只读复用运营已开窗则不干扰原窗） | 无头启动托管浏览器 → 同源页内 `page.request` / `page.evaluate(fetch)` 调 JSON 接口，**顺带回刷加密 CK 缓存** | `DIRECT_API` 登录态/CSRF 过期（写前/鉴权失败）或强前端动态签名（如小红书 `x-s`）时自动降级，**不碰脆弱 DOM**；写操作遇风控/限流码立即熔断禁重试 |
 | **Mode B2** | `BROWSER_UI` | **系统自动 · 恒定无头**（不允许人工干预） | 无头启动托管浏览器 → 经由平台唯一 `dom/` 区操作页面元素 + `page.route` 回执拦截 | 无稳定可用 JSON API 或必须走前端表单的自动执行（如标准视频自动投稿） |
 | **Mode C** | `ISOLATED_BROWSER_HEADED` | **仅用户显式点击触发 · 有头**（后台严禁自动启动） | 强制路由至账号专属隔离指纹浏览器（如 BitBrowser 有头窗口） | 仅承接「半自动手动兜底」与「人工开窗修复账号后重试」 |
 
@@ -57,8 +57,8 @@ flowchart TD
         GATE -->|"不满足 / 策略禁用"| B_ROUTE{"平台该能力是否有 JSON API?"}
 
         A -->|"成功"| OK["结算成功"]
-        A -->|"AuthExpired / -352 / -412 / 缺签名"| B_ROUTE
-        A -->|"明确需人工登录/滑块/不可恢复"| STOP["安全关窗释放锁<br/>落待办/失败态 (不弹窗)"]
+        A -->|"AuthExpired / 缺 CSRF / 缺签名"| B_ROUTE
+        A -->|"风控/限流(-412/-352/429) / 需人工登录/滑块"| STOP["安全关窗释放锁<br/>落待办/失败态 (不弹窗/禁重试)"]
 
         B_ROUTE -->|"有 JSON API (首选)"| B1["Mode B1: BROWSER_API<br/>(恒定无头 · 同源 fetch/request)"]
         B_ROUTE -->|"必须走页面表单"| B2["Mode B2: BROWSER_UI<br/>(自动执行无头 · 统一 dom/ 区)"]
@@ -93,20 +93,20 @@ flowchart TD
 
 ### 3.2 代理路由分治与防 `-412` 四件套
 
-按 **「数据归属」** 分治代理，底层抽象极简 `ProxyResolver` 接口（Phase 1 实现 `ProfileProxyResolver`，零新增 Cloud 表与页面）：
+按 **「数据归属」** 分治代理，底层抽象 `ProxyResolver` 接口（Phase 1 落地 `ProfileProxyResolver`，Phase 3 扩展 `AnonymousPoolProxyResolver` 与 Cloud `proxies.usage_type = anonymous_pool` 可选匿名池）：
 
 | 数据归属 | 接口类型 | 代理与防风控规则 |
 | :--- | :--- | :--- |
 | **自有账号数据** | 带登录 CK（`ACCOUNT_READ` / `ACCOUNT_WRITE`） | **严格跟随所属账号 Profile 配置**，保证「登录 IP = 浏览器 IP = API IP」同源一致，**严禁私自套用外部随机/公共兜底代理**；Profile 为直连时默认跟随直连并串行冷却提示（保留开关支持强隔离拒止） |
-| **自有账号数据** | 无需登录 CK（如 B 站自有作品公开指标） | 无窗 `DIRECT_API` **优先仅借用该作品所属账号 Profile 的代理与指纹（不带登录 CK，掉登录仍可读）**；若 Profile 为直连则低频串行直连并遇 `412/429` 熔断；**强制叠加防 `-412` 四件套**：① `curl_cffi` Chrome TLS（`trust_env=False`，禁用裸 `urllib`）；② 完整 Chrome UA / `Sec-CH-UA` / `Accept-Language`；③ 自动维护访客 `buvid3`/`b_nut`；④ 同出口 IP 2～5s 随机抖动限速。未来单机直连量级触顶时，再通过 Cloud `proxies` 增加 `usage_type = anonymous_pool` 接入 `ProxyResolver` |
+| **自有账号数据** | 无需登录 CK（如 B 站自有作品公开指标） | 无窗 `DIRECT_API` **优先仅借用该作品所属账号 Profile 的代理与指纹（不带登录 CK，掉登录仍可读）**；若 Profile 为直连则优先尝试可选的 Cloud `anonymous_pool`（池为空时自动缓存空结果并退回低频串行直连，遇 `412/429` 冷却熔断）；**强制叠加防 `-412` 四件套**：① `curl_cffi` Chrome TLS（`trust_env=False`，禁用裸 `urllib`）；② 完整 OS 匹配 Chrome UA / `Sec-CH-UA` / `Accept-Language`；③ 自动维护访客 `buvid3`/`b_nut`；④ 同出口 IP 2～5s 随机抖动限速 |
 | **外部非自有数据** | 内容挖掘 / 竞品采集 | **严禁复用运营账号窗口与养号代理**（维持与运营账号物理隔离，如抖音挖掘独立在 Cloud 端执行） |
 
-- **并发与回退红线**：同一账号的 `DIRECT_API` 与 `BROWSER_*` 共用账号互斥锁；各平台各能力的模式链在 `manifest.py` 单点声明，遇平台突发风控可配置一键收紧回退。
+- **并发与回退红线**：同一账号的 `DIRECT_API` 与 `BROWSER_*` 共用账号非阻塞互斥锁；各平台各能力的模式链在 `manifest.py` 单点声明，遇平台突发风控可配置一键收紧回退。
 
 ### 3.3 百度创作者身份校验口径修正
 
 - **现状缺陷**：旧实现调用 `https://image.baidu.com/user/logininfo` 获取百度通行证（Passport）信息，其用户名、头像常与百家号创作者信息不一致，且无法识别未开通或已封禁的百家号状态。
-- **目标口径**：通过真实账号探针核实 `https://baijiahao.baidu.com/builder/app/appinfo` 及 `builder/rc/home` 初始化 XHR 后，**本系统记录的百度 `platform_account_id`、昵称、头像及创作者状态均以百家号创作者接口最终返回数据为准**；若接口同时返回旧百度通行证真实 UID，则在身份观测结构中**冗余保留一份**（如 `legacy_uid`）供历史核对与排障追溯。
+- **目标口径**：以百家号创作者接口 `https://baijiahao.baidu.com/builder/app/appinfo` 为唯一真相源，**本系统记录的百度 `platform_account_id`、昵称、头像及创作者状态均以 `appinfo` 返回的 `app_id` 及创作者档案为准**，彻底移除 `image.baidu.com/user/logininfo` 与 `legacy_uid` 双 ID 兜底，避免未开通创作者账号或双 ID 混用引发的身份歧义。
 - *（B 站 `api.bilibili.com/x/web-interface/nav` 与创作中心身份一致，保持 `mid / uname / face` 口径。）*
 
 ---
@@ -131,7 +131,7 @@ flowchart TD
 | `platforms/core/` | 公共抽象：`contracts.py`（统一能力协议）、`execution.py`（模式枚举与降级编排器）、`api_client.py`（`BasePlatformApiClient` + 双模 `HttpTransport` 注入）、`proxy_resolver.py`、`dom_operator.py`、`errors.py`（统一错误与风控信号）、`registry.py`（`PlatformRegistry` + `PlatformManifest`，收口 6 处分散平台白名单） |
 | `platforms/baidu/` | 百度自治包：`manifest.py`、`api.py`（一份原子接口代码通过注入不同 `HttpTransport` 同时服务 `DIRECT_API` 与 `BROWSER_API`）、`rules.py`、`dom/{selectors,publish_page,interaction_page}.py`、`adapter.py` |
 | `platforms/bilibili/` | B 站自治包（结构 100% 对称）：`manifest.py`、`wbi.py`、`api.py`、`rules.py`、`dom/{selectors,publish_page,interaction_page}.py`、`adapter.py` |
-| `platforms/xhs/` | 未来小红书预留扩展位（按同模板新增并注册即可，零改动 `runner/`） |
+| `platforms/xhs/` | 小红书自治平台包骨架（已注册至 `PlatformRegistry` 与 `local_api` 账号检查；Cloud 侧发布/指标/互动协议待业务正式启用小红书时按需接入） |
 
 ### 4.3 双层对外调用方式
 

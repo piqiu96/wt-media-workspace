@@ -31,7 +31,7 @@ Accepted
 5. **合并 `clients/<platform>` 与 `platforms/`，按平台自治拆分**：
    - `clients/` 仅保留系统非平台客户端（`cloud/`、`transfer/`）；所有第三方社媒平台代码 100% 聚合至 `platforms/`。
    - 顶层仅放公共抽象 `platforms/core/`（公共 API 基类、双模 `HttpTransport` 注入、降级编排器、`DomOperator`、`ProxyResolver`、`PlatformRegistry`），禁止按动作在顶层拆目录；单平台包内同时提供低阶原子 SDK（`api.py`，供独立模块直调）与高阶统一适配器（`adapter.py`，供 Runner 多态编排）。
-   - 百度账号主标识、昵称、头像及创作者状态改以百家号创作者接口（探针实测确认）最终返回数据为准；若接口同时返回旧百度通行证真实 UID，则冗余保存一份供对照追溯。
+   - 百度账号主标识、昵称、头像及创作者状态统一以百家号创作者接口 `/builder/app/appinfo`（`app_id`）为唯一真相源，移除旧百度通行证 `logininfo` / `legacy_uid` 兜底。
 
 ## Consequences
 
