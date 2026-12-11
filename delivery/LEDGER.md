@@ -6,8 +6,6 @@ Completed or superseded slices leave this index after their remaining work has a
 
 | Change | Title | Status | Current Repository |
 |---|---|---|---|
-| CHG-20261208-001 | 发布批次与计划精简重构（软预占、零套娃配置与渐进计划） | VERIFYING | wt-media-cloud、wt-media-desktop（消费者锁） |
-| CHG-20261208-002 | 平台定时发布、手动兜底与作品多平台衰减升级 | VERIFYING | wt-media-cloud、wt-media-agent、wt-media-desktop、wt-media-workspace |
-| CHG-20261208-003 | 互动管理 0→1：评论管理、评论模板与异步互动任务 | VERIFYING | wt-media-cloud、wt-media-agent、wt-media-desktop、wt-media-workspace |
-| CHG-20261208-004 | 爆款复刻任务：双模式一次配齐与跨模块编排 | VERIFYING | wt-media-cloud、wt-media-desktop（消费者锁）、wt-media-workspace |
-| CHG-20261208-005 | 百家号视频自动预约提交 | VERIFYING | wt-media-cloud、wt-media-agent、wt-media-workspace |
+| CHG-20261211-001 | 平台执行引擎底座统一、目录合并与身份/指标 API 化 | VERIFYING | wt-media-agent、wt-media-workspace |
+| CHG-20261211-002 | B 站与百家号评论同步/互动双模 API 化与无头执行升级 | VERIFYING | wt-media-agent、wt-media-workspace |
+| CHG-20261211-003 | 阶段三扩展（LocalBrowserDriver / 匿名代理池 / B 站 UPOS 直传 / 小红书）与旧代码退场 | VERIFYING | wt-media-agent、wt-media-cloud、wt-media-workspace |
