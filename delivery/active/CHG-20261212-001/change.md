@@ -1,6 +1,6 @@
 ---
 id: CHG-20261212-001
-parent: delivery/milestones/M-platform-runtime.md
+parent: delivery/milestones/M-platform-runtime.md#2-本阶段-chg-切片三阶段有序推进
 status: VERIFYING
 depends_on: []
 affected_repos: ["wt-media-workspace", "wt-media-cloud", "wt-media-agent"]

@@ -6,9 +6,9 @@
 
 ## 1. 已交付上线基线
 
-- **基础底座与账号环境**：四仓协作与发布流水线、三角色会话体系、社媒账号矩阵、BitBrowser 窗口与代理管理（见 [用户与账号管理](../docs/product/modules/account.md)）。
-- **内容挖掘与自动生产**：抖音链接导入与关键词策略挖掘、Cloud FFmpeg 多组成片合成（含广告画中画 v2）与自动生产调度、运营文件目录与资源库（图片库、视频库、封面模板、文件管理与异步缩略图）（见 [内容挖掘](../docs/product/modules/discovery.md)、[素材生产](../docs/product/modules/production.md)、[运营工具](../docs/product/modules/tools.md)）。
-- **发布、作品、互动与复刻基础闭环**：百度（百家号）与 B 站发布计划/批次/任务（两级成片占用、平台定时发布、手动兜底、原稿核验与执行日志）、公开作品多平台衰减指标与单作品趋势、双模式爆款复刻编排，以及互动管理云端与前端工作台（评论管理、评论模板、互动任务队列，真实平台领取默认关闭，待平台执行引擎重构阶段二实测开放）（见 [发布管理](../docs/product/modules/publishing.md)、[作品管理](../docs/product/modules/works.md)、[互动管理](../docs/product/modules/interaction.md)）。
+- **基础底座与账号环境**：四仓协作与发布流水线、三角色会话体系、社媒账号矩阵、BitBrowser 窗口与代理管理（见 [用户与账号管理](../docs/product/modules/prd-01-account.md)）。
+- **内容挖掘与自动生产**：抖音链接导入与关键词策略挖掘、Cloud FFmpeg 多组成片合成（含广告画中画 v2）与自动生产调度、运营文件目录与资源库（图片库、视频库、封面模板、文件管理与异步缩略图）（见 [内容挖掘](../docs/product/modules/prd-02-discovery.md)、[素材生产](../docs/product/modules/prd-03-production.md)、[运营工具](../docs/product/modules/prd-07-tools.md)）。
+- **发布、作品、互动与复刻基础闭环**：百度（百家号）与 B 站发布计划/批次/任务（两级成片占用、平台定时发布、手动兜底、原稿核验与执行日志）、公开作品多平台衰减指标与单作品趋势、双模式爆款复刻编排，以及互动管理云端与前端工作台（评论管理、评论模板、互动任务队列，真实平台领取默认关闭，待平台执行引擎重构阶段二实测开放）（见 [发布管理](../docs/product/modules/prd-04-publishing.md)、[作品管理](../docs/product/modules/prd-05-works.md)、[互动管理](../docs/product/modules/prd-06-interaction.md)）。
 
 ---
 
@@ -16,7 +16,7 @@
 
 活跃交付项见 [`delivery/LEDGER.md`](LEDGER.md)，阶段看板见 [`delivery/milestones/`](milestones/README.md)（阶段签收完结后即退场）：
 
-1. **[M-platform-runtime：平台执行引擎统一重构（API / 浏览器双模）](milestones/M-platform-runtime.md)**（`IN_PROGRESS`）：按 [ADR-0001](../docs/decisions/0001-platform-runtime-unification.md) 与 [平台执行引擎工程设计](../docs/engineering/specs/platform-runtime.md)，统一 `wt-media-agent` 浏览器驱动抽象、合并 `clients/` 与 `platforms/` 按平台自治拆分、收口 DOM 变更区、修复 B 站指标 `-412` 与百度无窗指标/创作者身份口径，随后通过真实平台探针打通 B 站与百家号评论同步及互动 API 双模闭环。
+1. **[M-platform-runtime：平台执行引擎统一重构（API / 浏览器双模）](milestones/M-platform-runtime.md)**（`IN_PROGRESS`）：按 [ADR-0001](../docs/decisions/0001-platform-runtime-unification.md) 与 [平台执行引擎工程设计](../docs/engineering/specs/infra-platform-runtime.md)，统一 `wt-media-agent` 浏览器驱动抽象、合并 `clients/` 与 `platforms/` 按平台自治拆分、收口 DOM 变更区、修复 B 站指标 `-412` 与百度无窗指标/创作者身份口径，随后通过真实平台探针打通 B 站与百家号评论同步及互动 API 双模闭环。
 
 *(原 `M-operations-loop` 下属 `CHG-20261208-001～005` 已全部合入四仓 `origin/main` 并完成看板退场；其遗留的真实平台评论/互动及百家号自动预约真机验收项已转由 `M-platform-runtime` 阶段二承接。)*
 

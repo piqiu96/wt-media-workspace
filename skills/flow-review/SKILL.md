@@ -15,7 +15,7 @@ description: 在干净独立上下文或只读子 Agent 中对已完成单测与
 2. 若为 L0 快路径：直接读取当前仓相对 `main` 的 `git diff` 与测试运行结果；
 3. 按改动类型按需加载对应红线文档：
    - 必读：`docs/standards/coding/code-quality.md` 及目标运行仓 `AGENT-INDEX.md`；
-   - 触及跨端/架构：加读 `docs/engineering/architecture/system-architecture.md` 与 `docs/contracts/compatibility-policy.md`；
+   - 触及跨端/架构：加读 `docs/engineering/architecture/arch-system.md` 与 `docs/contracts/compatibility-policy.md`；
    - 触及 Vue 前端：加读 `docs/standards/frontend/` 对应速查卡。
 
 ---

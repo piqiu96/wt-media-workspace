@@ -13,7 +13,7 @@
 | **产品事实** | `docs/product/` | 业务目标、角色权限、核心业务信息项与状态枚举、流程与异常边界 | 页面局部布局、数据库物理列名、系统架构 |
 | **体验事实** | `wt-media-cloud/web/` | 0$\rightarrow$1 孵化期看 `example/proto/`；已上线模块看 `src/` 正式页 + `example/common/` | 隐含的后端业务约束 |
 | **工程与契约** | `docs/engineering/`、`docs/contracts/`、`docs/decisions/` | 全局架构与通信（`architecture/`）、复杂跨端技术模型（`specs/`）、跨仓契约地图（`contracts/`）、重大长期技术选型 ADR（`decisions/`） | 单仓内部目录树、AI 协作流程、过渡期排期步骤 |
-| **通用规范** | `docs/standards/` | 跨模块复用的可执行 `Do / Don't` 祈使句与速查表（单篇严控篇幅） | 技术选型对比论文、单业务特例 |
+| **通用规范** | `docs/standards/` | 跨模块复用的可执行 `Do / Don't` 祈使句、抽象问题分类表与速查表（单篇严控篇幅） | 技术选型对比论文、单业务特例、单次排障过程细节（示例须抽象归纳为问题类别） |
 | **部署运行** | `docs/devops/` | 端口总账、本地启停与线上部署入口 | 业务规则 |
 | **阶段施工表** | `delivery/ROADMAP.md`、`delivery/milestones/` | 薄路线图 + **当前唯一在途 Milestone**（顶部挂基线链接 + 底部列 CHG 切片） | 长篇 PRD 复述；**Milestone 完结即退场删除** |
 | **单次交接单** | `delivery/active/<CHG>/change.md` 或 `.ai/WORK_STATE.md` | 本次目标、明确不改范围、参考样板页、按序 Task 清单、执行期临时补充与验收摘要 | 跨阶段规划；**合入 `main` 回写后即清理删除** |

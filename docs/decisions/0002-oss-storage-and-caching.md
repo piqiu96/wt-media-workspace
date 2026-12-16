@@ -3,7 +3,7 @@
 # ADR-0002：OSS 单桶统一、图片直连缓存、生命周期退场与双端 CAS 缓存
 
 - **状态**：Accepted（2026-12-11）
-- **关联设计**：[OSS 存储与多级缓存工程设计](../engineering/specs/oss-storage.md)
+- **关联设计**：[OSS 存储与多级缓存工程设计](../engineering/specs/infra-oss-storage.md)
 
 ## 1. 背景
 

@@ -6,9 +6,9 @@
 
 - **架构决策**：[ADR-0002：OSS 单桶统一、图片直连缓存、生命周期退场与双端 CAS 缓存](../../docs/decisions/0002-oss-storage-and-caching.md)
 - **技术设计**：
-  - [OSS 存储与多级缓存工程设计](../../docs/engineering/specs/oss-storage.md)
-  - [Cloud 内容生产工程设计](../../docs/engineering/specs/内容生产设计.md)
-  - [发布管理工程设计](../../docs/engineering/specs/publishing.md)
+  - [OSS 存储与多级缓存工程设计](../../docs/engineering/specs/infra-oss-storage.md)
+  - [Cloud 内容生产工程设计](../../docs/engineering/specs/spec-03-production.md)
+  - [发布管理工程设计](../../docs/engineering/specs/spec-04-publishing.md)
 
 ## 2. 本阶段 CHG 切片（三阶段有序推进）
 

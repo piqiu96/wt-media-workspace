@@ -43,7 +43,7 @@ Web / Desktop ──────────►│ Go + Hertz 模块化单体   
 以下两条链路完全在 Cloud 内部通过 MySQL 任务表由独立 Go 进程（HTTP Server 不内嵌启动 Scheduler/Worker）执行，**不创建 Agent Task**：
 
 - **内容发现（抖音）**：Scheduler 为启用且到期的 `discovery_strategy` 幂等入队，Discovery Worker 原子领取 `crawl_task` 调用受控渠道适配器写入 `source_content`，按策略阈值自动转换 `material`。
-- **视频生产（M4–M5）**：人工或 Scheduler 创建 `pending compose_task`，File Transfer Worker 按需准备原素材，Compose Worker 原子领取并调用锁定版本的 FFmpeg / FFprobe 合成，校验并上传对象存储后创建 `composite_output`（详见 [内容生产设计](../specs/内容生产设计.md)）。
+- **视频生产（M4–M5）**：人工或 Scheduler 创建 `pending compose_task`，File Transfer Worker 按需准备原素材，Compose Worker 原子领取并调用锁定版本的 FFmpeg / FFprobe 合成，校验并上传对象存储后创建 `composite_output`（详见 [内容生产工程设计](../specs/spec-03-production.md)）。
 
 ---
 
@@ -60,7 +60,7 @@ Web / Desktop ──────────►│ Go + Hertz 模块化单体   
 ### 窗口和代理执行
 
 - **事实归属**：Cloud 是窗口（Profile）、代理和社媒账号关系的业务事实源；代理资源本身的连通性探测由 Cloud 直接发起（动态代理提取除外，需运营本机网络）。
-- **本机执行**：Cloud 校验团队、可用性与额度后发出写入意图；本人 Desktop 经 Tauri 调用 Local Agent 完成本机代理写入、动态地址提取与同步 Cookie 读取，按账号、窗口归属及短生命周期操作编号校验后回报 Cloud。窗口恢复不得顺带改写代理，Cloud 连通性探测不得替代本机写入回执（详见 [社媒账号设计](../specs/social-accounts.md)）。
+- **本机执行**：Cloud 校验团队、可用性与额度后发出写入意图；本人 Desktop 经 Tauri 调用 Local Agent 完成本机代理写入、动态地址提取与同步 Cookie 读取，按账号、窗口归属及短生命周期操作编号校验后回报 Cloud。窗口恢复不得顺带改写代理，Cloud 连通性探测不得替代本机写入回执（详见 [社媒账号设计](../specs/spec-01-social-accounts.md)）。
 
 ---
 

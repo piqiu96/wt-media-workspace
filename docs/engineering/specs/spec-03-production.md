@@ -1,6 +1,6 @@
 # M4-M5 Cloud 内容生产工程设计
 
-> 产品基线：[PRD 第五章](../../product/modules/production.md)，2026-11-05 按已确认原型回写。
+> 产品基线：[PRD 第五章](../../product/modules/prd-03-production.md)，2026-11-05 按已确认原型回写。
 > 状态：当前 Cloud 内容生产实现，覆盖人工、立即、定时创建、多组展开、任务恢复及成片管理。代码实施不代表生产环境已上线；次日人工与原生 Desktop 签收以 Delivery 记录为准。
 > Cloud 维护迁移、OpenAPI 和运行代码。交互走查见[素材库](https://github.com/piqiu96/wt-media-cloud/blob/main/web/example/README.md#素材库)、[我的素材](https://github.com/piqiu96/wt-media-cloud/blob/main/web/example/README.md#我的素材)和[成片管理](https://github.com/piqiu96/wt-media-cloud/blob/main/web/example/README.md#成片管理)。验收证据归对应 CHG。
 
@@ -63,23 +63,57 @@ video_status = not_downloaded | downloading | ready | failed
 
 “我的使用”按登录人的成功成片计算，“团队使用”包含本人；负责人工作集上下文不改变此口径。普通运营只取得团队计数，使用人姓名仍限管理角色。个人关系、策略任务历史、成功产出计数分别返回，不用一个 `used` 代替。原素材本机下载继续要求当前下载人的关系，不因代办权限放开。
 
-### 3.3 `compose_template` 与 `compose_strategy`
+### 3.3 `compose_template` 与 `compose_strategy`（可扩展 Schema 驱动体系）
 
-四层依次为 `compose_template`（技术能力）、`compose_strategy`（业务配置）、`compose_task`（冻结的执行输入）和 `composite_output`（已校验的真实产出）。模板以 `(code, version)` 唯一标识，版本为递增整数；名称用于显示。先部署并验证对应执行器，再新增模板记录和参数 Schema。开放片头、片尾、BGM 等资源参数须有相应资源契约及可执行代码。策略绑定指定版本，以其 Schema 校验参数；修改覆盖当前配置，变更可查审计日志，历史执行查任务快照。
+四层依次为 `compose_template`（可扩展技术执行能力）、`compose_strategy`（业务配置）、`compose_task`（冻结的执行输入）和 `composite_output`（已校验的真实产出）。
 
-同一模板的新版本追加记录，既有版本的参数定义保持原样。执行器与资源契约尚未支持的参数不进入该版本的 Schema。
+1. **模板注册与扩展机制**：
+   - 模板以 `(code, version)` 唯一标识，版本为递增整数；可执行集合以 Cloud `internal/modules/production/executor/registry.go` 的 `DeployedDefinitions()` 为唯一权威。
+   - 新增任何模板只需实现 `executor.Executor` / `Plan`、发布对应 JSON Schema 并在 `DeployedDefinitions()` 注册即可，前端策略表单、策略保存校验、文件引用防删保护与 Worker 资源拉取自动复用，无需改写业务骨架。
+   - 停用模板拦截新策略与新任务；未下线执行器的在途任务按原版本跑完。当前部署样例表（实际可用列表以 `DeployedDefinitions()` 与 `compose_templates` 目录为准）：
 
-**模板停用与下线。** 普通升级保留原绑定；停用拦截新策略和新任务，已创建的任务按原版本执行。明确下线旧执行器时，先结束在途任务并报告未结束项。保留范围内的任务、成片及快照继续可读，原版本已下线的任务不得切换版本重试。2026-11-06 的切换当时保留 `dynamic_pip_ending` v1，此后可新增经验证的版本。当前可执行集合以 Cloud `internal/modules/production/executor/registry.go` 的 `DeployedDefinitions()` 为准。领取、租约、重试、取消、进度与提交由 Worker 共用；模板执行器负责输入准备计划、时间线与渲染。
+| 模板 `(code, version)` 示例 | 定位与画幅特点 | 资源依赖类型 |
+| :--- | :--- | :--- |
+| `ad_pip_ending` v2（当前现行） | 原片画幅正片 + 插入点动态模糊背景广告画中画 + 片尾切片 | 视频库资产（`ad_video_file_id`，`resource_type: "video"`）+ 片尾切片池（`file-ku/video-slices/index.json`） |
 
-模板参数定义扩展可调整声明：字段的类型、默认值、必填、范围、说明、任务内是否可调整。沿用版本化模板 Schema，不新增逐字段 CRUD 或参数表。缺失可调整声明按固定处理；服务端对覆盖键、类型、范围及最终配置校验，禁用输入框不能替代授权。引导地址仍固定且按现有读取规则脱敏。
+2. **Schema 参数类型与资产引用协议**：
+   - Schema 通过显式字段属性声明交互形态与校验规则（严禁按 `format: "uri"` 一刀切误判为视频）：
 
-策略保存团队、类目、有效负责人、模板版本、成片设置数组、选材规则、执行方式和额度。成片设置内有稳定 key、名称、适用平台、份数、顺序和完整参数默认值，以 JSON 随策略整体维护；不建设置表、策略版本或实时继承层。新增组取模板初始值，复制组显式复制；外层结构与组内模板参数分层校验，不能把整个数组交给执行器。
+| Schema 声明 | 存储值类型 | 前端渲染组件 | 服务端写校验 & Worker 读取方式 |
+| :--- | :--- | :--- | :--- |
+| `type: "integer"`, `resource_type: "video"` | 整型 `file_id` | 视频库选择器（零手填 ID，支持弹窗搜索、时长/分辨率展示、预览与快捷上传） | 策略写事务内 `files.LockAvailable(tx, ids)` 并校验属于 `video_asset` 且符合权限；Worker 按 `ResourceRequest.FileID` 走 `files.ReadSavedReference` 私有读 OSS + 本地 CAS 缓存 |
+| `type: "integer"`, `resource_type: "image"`（预留） | 整型 `file_id` | 图片库选择器 | 校验属于 `image_asset`；Worker 按 `FileID` 私有读 OSS + CAS |
+| `type: "string"`, `format: "uri"`（无 `resource_type`） | HTTPS URL 字符串 | 普通 URL 文本输入框 | 限制公网 HTTPS、跳转与体积，供非托管外部资源按需使用 |
+| `number` / `integer` / `boolean` | 数值 / 布尔 | 数字框 / 开关 | 按 `minimum` / `maximum` / `editable` / `maximum_from_strategy` 校验 |
 
-模板参数随执行器变化。引导 HTTPS 地址与插入／截取等参数同属组内模板配置；限制目标、跳转、大小并探测媒体，拒绝任意脚本或 FFmpeg 命令。快照固定参数，但不承诺外链内容永不变化。
+   - 策略读取与任务详情返回只读 `video_assets` 摘要映射（`file_id -> {id, name, filename, duration, width, height, size_bytes, resource_path}`），**禁止暴露短期签名 URL**；视频播放经由永久路由 `/api/v1/file-resources/<token>` 按需 307 签发。
+   - 全局文件删除保护（`internal/bootstrap/routes.go` `ConfigureFileReferences()`）接入 `productionservice.CheckStrategyFileReferences`，策略引用中的视频禁止在视频库或文件管理删除：
 
-策略状态 `enabled | disabled`，执行方式 `manual | scheduled`；仅定时计划保存间隔或每日时间及时区，不设第二个 `schedule.enabled` 开关。手动只校验每次素材上限，定时校验每次与每日上限；定时的立即执行共用每日额度但不移动下一计划时间。人工选材创建不计策略额度。
+```mermaid
+sequenceDiagram
+    participant Strategy as 策略保存 / 更新
+    participant Delete as 视频库 / 图片库删除
+    participant DB as MySQL（operations_files 行锁）
+    participant OSS as 对象存储
 
-选材先应用全部排除，再按优先级选入；`all | any` 的缺失指标不补零，只有已知谓词足以定论时可短路，否则记录缺失原因。团队／类目匹配的候选按发布时间和稳定 ID 排序。策略执行跳过本策略任何任务历史；人工明确新制作不使用该永久拦截。不可保留一条覆盖所有创建来源的永久 `(strategy, material)` 唯一限制。
+    par 并发互斥（基于 operations_files FOR UPDATE）
+        Strategy->>DB: BEGIN -> LockAvailable(file_ids) -> 校验 video_asset -> 写 compose_strategies -> COMMIT
+    and
+        Delete->>DB: BEGIN -> LockAvailable(file_id) -> 全量引用检查（含 compose_strategies）
+        alt 被策略或下游业务引用
+            DB-->>Delete: ROLLBACK + 409 ErrInUse
+        else 无任何引用
+            Delete->>DB: 删 video_asset / image_asset + 标 operations_files.deleted_at -> COMMIT（短事务释放锁）
+            Delete->>OSS: Remove(原对象 + 缩略图)
+            Delete->>DB: 硬删 operations_files 行
+        end
+    end
+```
+
+3. **策略多组成片与选材调度**：
+   - 策略保存团队、类目、有效负责人、模板版本、成片设置数组（`output_settings_json`，每组含稳定 key、名称、适用平台、份数和完整参数默认值）、选材规则、执行方式和额度；不建设置子表或策略版本表。
+   - 策略状态 `enabled | disabled`，执行方式 `manual | scheduled`；手动只校验每次素材上限，定时校验每次与每日上限；定时的立即执行共用每日额度但不移动下一计划时间。人工选材创建不计策略额度。
+   - 选材先应用全部排除，再按优先级选入；`all | any` 的缺失指标不补零，只有已知谓词足以定论时可短路，否则记录缺失原因。策略执行跳过本策略任何任务历史；人工明确新制作不受该永久拦截。
 
 ### 3.4 任务、批次、尝试与执行记录
 
@@ -290,21 +324,33 @@ FFmpeg / FFprobe 固定在 Cloud Worker 镜像或受控部署产物：
 
 每个任务使用独立目录，目录名只使用内部任务 ID。输入、输出和日志文件名不得直接拼接用户标题。清理规则只删除本任务可再生临时文件，不触碰对象存储正式键或其他任务目录。
 
-### 6.3 对象存储提交
+### 6.3 对象存储提交与 Worker 资源准备链路
 
-存储凭据由 Cloud 持有。新对象按[第五章的合成与资源管理规则](../../product/modules/production.md#510-合成与资源管理增量2026-11-06-用户确认执行)落入 `wt-media` 的相应目录。持久化引用记录存储标识与完整对象键，可编码在既有对象引用字段内。读取旧的未编码引用时采用明确的 legacy 配置；新前缀不能改变旧引用指向。
+存储凭据仅由 Cloud 持有，桶名与公开域完全由配置驱动（严禁硬编码桶名，生产桶与开发测试桶物理隔离，详见 [OSS 存储与多级缓存工程设计](infra-oss-storage.md)）。持久化引用记录 `s3://<bucket>/<key>`。
 
-成片 ID 在上传前分配，成功记录在校验后与任务成功一并提交。Cloud 将正式位置与 SHA-256 及字节数永久绑定：重放相同内容可复用，不同内容即使并发也必须拒绝。已遇到 S3 兼容服务忽略条件 PUT 的情况，防覆盖由数据库绑定保证。临时数据留在本地任务／尝试目录；提交结果未知时保留正式对象，重试或清理须保护已引用对象。已提交成片的正式对象缺失时暴露异常，阻止发布。
+```mermaid
+flowchart LR
+    Task["compose_task 领取"] --> Plan["Executor Plan.Resources()"]
+    Plan -->|"FileID > 0（视频库/图片库资产）"| Ref["files.ReadSavedReference(file_id)"]
+    Plan -->|"PoolIndexKey（片尾切片池）"| Pool["读取 video-slices/index.json 按种子选片"]
+    Ref --> CAS{"命中本地 20GB BlobCache\n(sha256 + size)?"}
+    Pool --> CAS
+    CAS -->|"是"| Link["os.Link() 硬链接进 runDir\n（0 远端下载）"]
+    CAS -->|"否"| OSS["私有读 OSS -> 校验 SHA256/Size -> 写入 CAS -> 硬链接"]
+    Link --> FFmpeg["FFmpeg 合成 + FFprobe 校验"]
+    OSS --> FFmpeg
+    FFmpeg --> Upload["Content-MD5 上传正式成片 + 提交事务"]
+```
 
-上传完整性由 Content-MD5 证明：`Put` 发送本地算出的 MD5（`SendContentMd5`），对象存储对收到的字节自行校验，不一致即拒收（MinIO 返回 `BadDigest`；本机 Garage 实测返回 `InvalidDigest`）；随后 `Stat` 校验对象大小作为第二事实。不再把对象回读下载后比对 SHA256。该证明要求存储实现校验 Content-MD5（MinIO、阿里云 OSS 支持；Garage 需实测，若不校验只能记为大小校验）。
+成片 ID 在上传前分配，成功记录在校验后与任务成功一并提交。Cloud 将正式位置与 SHA-256 及字节数永久绑定：重放相同内容可复用，不同内容即使并发也必须拒绝；防覆盖由数据库绑定保证。上传完整性由 `Content-MD5` 与 `Stat` 字节数双重校验。任务结束只清理本次可再生临时文件。
 
-后续存储迁移先复制并验证内容，再以 CAS 切换仍指向原位置的引用，暂保留原对象；缺失、摘要冲突或引用已变化时停止该项。2026-11-06 的一次性授权另有范围：CHG125 先保存清理清单和备份，再清理旧引用关联的素材、成片及失效传输记录，保留新资产。该次取消复制迁移；无权限访问的旧远端对象不得记为已删。任务结束只清理本次可再生临时文件。
+### 6.4 运营文件三层模型与配乐切片池
 
-### 6.4 运营文件与历史公开链接
-
-运营文件的复制链接使用配置的公共桶 HTTPS 域名和持久化的完整位置，持有直链即可读取。改名只改显示名及下载文件名。历史 Cloud 资源入口继续按请求签发短期授权。删除运营文件时移除源对象及记录，已缓存的副本可能继续可读。此规则仅适用于运营文件，其他资产沿用各自授权，桶权限不随之调整。
-
-配乐切片由 Cloud 抖音客户端及 `cmd/slice-video` 工具获取和入库。`build-slice-video` 在候选预算内对每个候选做一次适用判断，核验切片、索引和读回结果。日常合成只使用已入库的切片；不启动常驻模型任务。
+- **三层文件模型**（统一落入 `operations_files`，按配置桶的规范前缀存储，无历史兼容目录）：
+  - **图片库（`image_asset`）**：唯一业务图片上传入口；公开直连读取；无引用删除时短事务打 `deleted_at` 围栏并同步物理删除 OSS 原图与缩略图。
+  - **视频库（`video_asset`）**：唯一业务视频上传入口（`POST /api/v1/video-library` 原子上传入库，自动将 `ffprobe` 探测的 `duration / width / height / format` 写入 `metadata_json`）；无引用删除时短事务打围栏并同步物理删除 OSS 原视频；受 `compose_strategies` 等全量引用保护。
+  - **文件管理（`operations_files`）**：底层全量文件台账（检索、预览、下载、引用保护删除与 OSS 失败重试删除），不再提供重复传图/传视频入口。
+- **配乐切片池**：由 Cloud 抖音客户端及 `cmd/slice-video` 工具获取和入库至 `file-ku/video-slices/`；日常合成只读索引按随机种子选用，不启动常驻模型任务。
 
 ## 7. API 与 Contract
 
@@ -381,7 +427,7 @@ Cloud Web 与 Desktop 共用业务源码、同一能力投影；Local Agent 只�
 - 日志包含 `trace_id`、`request_id`、`module`、任务 ID 和 Worker ID，不记录凭据或完整签名 URL；
 - 生产指标至少包括队列长度、领取延迟、执行时长、成功率、重试率、超时数、FFmpeg 退出码分布、临时磁盘与对象存储失败；
 - 审计记录策略启停、人工创建/取消/重试和下载任务创建；
-- 角色和团队可见范围见[PRD 第五章 §5.10](../../product/modules/production.md#510-权限与验收要求)，个人工作集与受权代选材见 [§3.2](#32-material_usage)。
+- 角色和团队可见范围见[PRD 第五章 §5.10](../../product/modules/prd-03-production.md#510-权限与验收要求)，个人工作集与受权代选材见 [§3.2](#32-material_usage)。
 
 ## 9. 配置与本地运行
 

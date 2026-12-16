@@ -18,7 +18,7 @@ Accepted
 
 ## Decision
 
-统一确立 `wt-media-agent` 平台执行引擎的五项长期架构约束（完整工程设计见 [平台执行引擎工程设计](../engineering/specs/platform-runtime.md)）：
+统一确立 `wt-media-agent` 平台执行引擎的五项长期架构约束（完整工程设计见 [平台执行引擎工程设计](../engineering/specs/infra-platform-runtime.md)）：
 
 1. **API 优先 + 三层执行阶梯 + 双视角无头/有头铁律**：
    - 统一收敛为四类标准模式：`DIRECT_API`（无窗隔离直连 API）→ `BROWSER_API`（恒无头，浏览器同源上下文调 JSON API 并回刷加密 CK 缓存）→ `BROWSER_UI`（系统自动页面交互，恒无头）→ `ISOLATED_BROWSER_HEADED`（隔离指纹浏览器有头兜底）。

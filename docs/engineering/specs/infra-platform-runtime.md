@@ -2,7 +2,7 @@
 
 # 平台执行引擎工程设计（API / 浏览器双模统一架构）
 
-本文定义 `wt-media-agent` 中所有外部社媒平台能力（账号身份、发布投稿、原稿核验、作品指标、评论同步、互动执行）的统一执行模型、浏览器驱动抽象、风控与代理隔离策略、DOM 集中管理区以及按平台自治的代码架构。架构取舍依据见 [ADR-0001](../../decisions/0001-platform-runtime-unification.md)；相邻业务设计见 [发布管理工程设计](publishing.md)、[作品管理工程设计](works.md)、[互动管理工程设计](interaction.md)、[社媒账号工程设计](social-accounts.md)。
+本文定义 `wt-media-agent` 中所有外部社媒平台能力（账号身份、发布投稿、原稿核验、作品指标、评论同步、互动执行）的统一执行模型、浏览器驱动抽象、风控与代理隔离策略、DOM 集中管理区以及按平台自治的代码架构。架构取舍依据见 [ADR-0001](../../decisions/0001-platform-runtime-unification.md)；相邻业务设计见 [发布管理工程设计](spec-04-publishing.md)、[作品管理工程设计](spec-05-works.md)、[互动管理工程设计](spec-06-interaction.md)、[社媒账号工程设计](spec-01-social-accounts.md)。
 
 ---
 

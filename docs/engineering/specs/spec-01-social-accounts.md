@@ -1,6 +1,6 @@
 # 社媒账号：数据、接口与本机执行
 
-产品规则见[第三章 §3.3](../../product/modules/account.md#33-社媒账号管理)，交互评审见[社媒账号场景](https://github.com/piqiu96/wt-media-cloud/blob/main/web/example/README.md#社媒账号)。原账号方案尚未上线时，已确认以一套日常维护、人工登录识别和 Cookie 接入流程替代旧开户方案。该取舍限于账号业务；共享窗口、代理和本机执行继续按 [窗口和代理执行](../architecture/system-architecture.md#窗口和代理执行) 复用。本文定义目标设计，实施及验收状态归 Delivery。正式 OpenAPI、Schema 和 DTO 由提供方维护。
+产品规则见[第三章 §3.3](../../product/modules/prd-01-account.md#33-社媒账号管理)，交互评审见[社媒账号场景](https://github.com/piqiu96/wt-media-cloud/blob/main/web/example/README.md#社媒账号)。原账号方案尚未上线时，已确认以一套日常维护、人工登录识别和 Cookie 接入流程替代旧开户方案。该取舍限于账号业务；共享窗口、代理和本机执行继续按 [窗口和代理执行](../architecture/arch-system.md#窗口和代理执行) 复用。本文定义目标设计，实施及验收状态归 Delivery。正式 OpenAPI、Schema 和 DTO 由提供方维护。
 
 ## 1. 数据归属与四张领域表
 
@@ -83,7 +83,7 @@ content_json 顶层存批次补充信息，items 为数组。分类、标签、�
 
 `baijiahao` 改名为 `baidu` 涉及存量数据。Cloud 迁移 `20261027_076` 先移除旧 CHECK、改写值、再加新 CHECK；同批次随后更新 Agent，最后更新 Desktop 的 `contracts.lock.json`。新 Cloud 会拒绝旧代码。回退需要协调反向数据改写、恢复旧 CHECK 和匹配的组件版本。该迁移只处理 `baijiahao`，其他历史别名（如 `xiaohongshu`）须另行核对。该次组合和验证范围见[发布矩阵](../../../config/release-matrix.yaml)的 `platform-identifier-rename-20261027`。
 
-`categories` 替代 `operation_games`，以 `BIGINT UNSIGNED AUTO_INCREMENT` 为主键，保存 `type`、`name`、`enabled`、`remark` 和创建、更新时间。`type` 是代码，新增类型需同步代码与展示标签；`name` 原样保存点号。目录不设 `parent_id`、路径或排序字段。用户授权和账号关联分别使用 `user_category_scopes` 和 `media_account_categories`。接口统一使用 `category_id` / `category_ids`，旧 `game_id` / `game_ids` 退出读写。各业务单选、多选、历史空值和可选类型见[第三章 §3.2.2](../../product/modules/account.md#322-运营团队与类目范围)与 [§3.3.4](../../product/modules/account.md#334-类目与标签)。
+`categories` 替代 `operation_games`，以 `BIGINT UNSIGNED AUTO_INCREMENT` 为主键，保存 `type`、`name`、`enabled`、`remark` 和创建、更新时间。`type` 是代码，新增类型需同步代码与展示标签；`name` 原样保存点号。目录不设 `parent_id`、路径或排序字段。用户授权和账号关联分别使用 `user_category_scopes` 和 `media_account_categories`。接口统一使用 `category_id` / `category_ids`，旧 `game_id` / `game_ids` 退出读写。各业务单选、多选、历史空值和可选类型见[第三章 §3.2.2](../../product/modules/prd-01-account.md#322-运营团队与类目范围)与 [§3.3.4](../../product/modules/prd-01-account.md#334-类目与标签)。
 
 Cloud 迁移 `20261029_078_category_model.sql` 按旧字符串 ID 映射新整数 ID，逐一检查 `compose_strategies`、`compose_tasks`、`composite_outputs`、`discovery_strategies`、`source_contents`、`user_game_scopes`、`media_account_games`。任一非空旧引用未映射即阻止移除旧列。保留原有类目归属，历史空值不自动回填 `other`。
 
@@ -95,7 +95,7 @@ Cloud 迁移 `20261029_078_category_model.sql` 按旧字符串 ID 映射新整�
 
 `proxies` 使用 `BIGINT UNSIGNED AUTO_INCREMENT` 主键，API 用整数传递。窗口的 `proxy_id` 表示正式关系，`reserved_proxy_id` 和 `reserved_since` 记录本次写入预留。变更 ID 需要同步核对正式关系、在途预留和当前回执；`legacy_id` 仅用于迁移追溯。旧客户端不得向采用整数契约的 Cloud 写入代理。
 
-Cloud 开始操作时保存目标的非秘密快照并预留额度。明确结算按 [PRD 第三章 §3.5.4](../../product/modules/account.md#354-profile与代理关系) 执行。收到明确成功回执时，Cloud 在同一事务内按快照更新正式关系和最近确认的连接字段。
+Cloud 开始操作时保存目标的非秘密快照并预留额度。明确结算按 [PRD 第三章 §3.5.4](../../product/modules/prd-01-account.md#354-profile与代理关系) 执行。收到明确成功回执时，Cloud 在同一事务内按快照更新正式关系和最近确认的连接字段。
 
 #### 代理结算待裁定
 
@@ -199,7 +199,7 @@ Agent 只执行本机和平台能力；Cloud browser_profile_id 是数据库 ID�
 
 | 归属 | 本次落地责任 |
 | --- | --- |
-| Workspace | 维护 PRD、本文、原型和 CHG 的账号业务范围；共享窗口与代理执行边界见[窗口和代理执行](../architecture/system-architecture.md#窗口和代理执行) |
+| Workspace | 维护 PRD、本文、原型和 CHG 的账号业务范围；共享窗口与代理执行边界见[窗口和代理执行](../architecture/arch-system.md#窗口和代理执行) |
 | Cloud Backend | 正式数据、角色/归属、检查结算、Cookie 当前处理、批次 JSON 与冲突控制；提供方正式定义 Cloud API/Schema/枚举/错误码 |
 | Cloud web | 唯一 Vue 业务源码；两端共用页面，按原型和公共规范实现；Desktop 场景按当前 Cloud 许可调用本机能力并回报结果 |
 | Agent | 平台/浏览器真实读取和写入、平台域隔离、创建结果核实；提供方定义 Local API，不保存批次业务库 |

@@ -23,7 +23,7 @@ description: 将已澄清的中大型产品特性、跨仓变更或技术架构�
 
 在落盘 `change.md` 前，必须核实以下工程约束并写明在工单中：
 
-1. **职责红线检查**（对照 `docs/engineering/architecture/system-architecture.md`）：
+1. **职责红线检查**（对照 `docs/engineering/architecture/arch-system.md`）：
    - Cloud 保持唯一业务事实中心；Agent 仅负责运营本机与外部平台执行；Desktop 仅作 Tauri 系统壳与 Sidecar 管控，不复制业务规则；运行仓不依赖 Workspace。
    - 若涉及重大架构路线变更或新基础设施引入，须先在 `docs/decisions/` 创建 ADR 并获用户确认。
 2. **契约与数据库字段锁定**（防执行端盲猜缺斤少两）：

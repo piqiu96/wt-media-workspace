@@ -41,5 +41,5 @@
 
 ## 4. 模块与测试底线
 
-- **严守四仓与分层边界**：Handler 层不直写裸 SQL；Vue 共享层不穿透 Tauri；Agent 不越权裁定 Cloud 业务状态（详见 [全局运行架构](../../engineering/architecture/system-architecture.md)）。
+- **严守四仓与分层边界**：Handler 层不直写裸 SQL；Vue 共享层不穿透 Tauri；Agent 不越权裁定 Cloud 业务状态（详见 [全局运行架构](../../engineering/architecture/arch-system.md)）。
 - **测试以真实行为为准**：修复 Bug 必须先写能复现故障的失败测试；单测与 E2E 必须断言真实状态回读与错误分支，禁止用只测 Mock 返回值的空壳断言充当完成证据。

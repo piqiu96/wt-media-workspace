@@ -11,7 +11,7 @@ risk: H
 
 ## Change
 
-依据 [ADR-0001：平台依赖能力统一执行架构](../../../docs/decisions/0001-platform-runtime-unification.md) 与 [平台执行引擎工程设计](../../../docs/engineering/specs/platform-runtime.md)，在 `wt-media-agent` 内完成平台执行引擎阶段一重构：统一浏览器驱动抽象与公共 API/DOM 底座、合并 `clients/` 与 `platforms/` 按平台自治拆分、抽离投稿 DOM 至各自 `dom/` 目录、修复 B 站指标 `-412` 封控根因、实现百度指标无窗 API 优先采集，并按实测探针统一百度创作者身份校验口径。
+依据 [ADR-0001：平台依赖能力统一执行架构](../../../docs/decisions/0001-platform-runtime-unification.md) 与 [平台执行引擎工程设计](../../../docs/engineering/specs/infra-platform-runtime.md)，在 `wt-media-agent` 内完成平台执行引擎阶段一重构：统一浏览器驱动抽象与公共 API/DOM 底座、合并 `clients/` 与 `platforms/` 按平台自治拆分、抽离投稿 DOM 至各自 `dom/` 目录、修复 B 站指标 `-412` 封控根因、实现百度指标无窗 API 优先采集，并按实测探针统一百度创作者身份校验口径。
 
 ### 范围与明确不改红线
 
