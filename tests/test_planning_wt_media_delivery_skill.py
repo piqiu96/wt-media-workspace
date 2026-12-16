@@ -19,7 +19,7 @@ class PlanningWtMediaDeliverySkillTests(unittest.TestCase):
         self.assertIn("delivery/active/<CHG>/change.md", self.text)
 
     def test_enforces_architecture_contract_and_visual_anchor_checks(self) -> None:
-        self.assertIn("docs/engineering/architecture/system-architecture.md", self.text)
+        self.assertIn("docs/engineering/architecture/arch-system.md", self.text)
         self.assertIn("docs/contracts/contract-map.md", self.text)
         self.assertIn("docs/decisions/", self.text)
         self.assertIn("docs/standards/frontend/", self.text)
