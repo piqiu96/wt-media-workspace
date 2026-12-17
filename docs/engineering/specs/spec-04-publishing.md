@@ -204,7 +204,7 @@ sequenceDiagram
 
 ### 3.3 批量内容准备、AI 文案、封面渲染与文件删除保护
 
-- **静默默认值与主表直显**：Cloud `GET /api/v1/publication/platform-rules` 下发各平台开放状态（V1 开放 `baidu / bilibili`，前端筛选与表单统一消费此配置）、字段限制、封面规格及默认项。配对阶段通过 `reconcileAllocation` 保留相同配对已编文案与封面，并支持在线视频预览；内容配置复用 `/publication/generate` 与 `/cover/render` SSE 流式接口，主表顶部 3 个轻量批量动作直写表格行内（默认仅补空白），审阅后点「一键全部确认」。
+- **静默默认值与主表直显**：Cloud `GET /api/v1/publication/platform-rules` 下发各平台开放状态（V1 开放 `baidu / bilibili`，前端筛选与表单统一消费此配置）、字段限制、封面规格及默认项。前后端画幅方向字段与枚举统一复用 `aspect`（`landscape / portrait / square`，无 `horizontal` 同义词）。配对阶段通过 `reconcileAllocation` 保留相同配对已编文案与封面，并支持在线视频预览；选定成片后，封面面板直接消费成片 `cover_candidates`（原素材封面 + 3 张正片自动截帧）平铺一行供一键切换主图或模板底图；内容配置复用 `/publication/generate` 与 `/cover/render` SSE 流式接口，主表顶部 3 个轻量批量动作直写表格行内（默认仅补空白），审阅后点「一键全部确认」。
 - **服务端封面渲染与体积压缩边界**：
   - `POST /cover/render` 在 Cloud `image` 模块内以 Go 图像 + OpenType + 内置 Noto CJK 字体渲染，输出按 `render_input_hash` 与任务绑定；不依赖运营电脑字体，不以预览样例冒充正式成品；
   - **图片体积超限处理**：封面图片（含模板合成成品）超过平台 5 MiB 限制时，服务端支持在保持原尺寸比例前提下按质量阶梯渐进压缩至阈值内；

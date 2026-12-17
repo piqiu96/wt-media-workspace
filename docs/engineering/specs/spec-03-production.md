@@ -74,19 +74,48 @@ video_status = not_downloaded | downloading | ready | failed
 
 | 模板 `(code, version)` 示例 | 定位与画幅特点 | 资源依赖类型 |
 | :--- | :--- | :--- |
-| `ad_pip_ending` v2（当前现行） | 原片画幅正片 + 插入点动态模糊背景广告画中画 + 片尾切片 | 视频库资产（`ad_video_file_id`，`resource_type: "video"`）+ 片尾切片池（`file-ku/video-slices/index.json`） |
+| `ad_pip_ending` v2（当前现行） | 横/竖屏共用同一模板代码，按原片画幅保持输出（正片 + 插入点动态模糊背景画中画 + 同方向片尾切片）；已移除 `start_seconds / end_seconds` 与无效 `width / height` | 视频库资产（`ad_video_file_id`，`resource_type: "video"`，强校验与策略 `aspect` 一致）+ 单索引片尾池（`file-ku/video-slices/index.json`，按 `strategy.aspect` 自动筛片） |
 
-2. **Schema 参数类型与资产引用协议**：
+2. **全系统媒体画幅基准（`aspect`）与横竖屏分流**：
+   - **唯一变量与枚举**：前后端全链路（Go、MySQL、HTTP Query/JSON、Vue）统一使用字段名 **`aspect`**，枚举值为一级方向 `landscape`（`w > h`）/ `portrait`（`h > w`）/ `square`（`w == h`）；二级平台比例规格（`16:9`、`4:3`、`9:16`、`3:4`）归属在一级 `aspect` 下，禁止同义词（如 `orientation`、`horizontal`）。
+   - **单一代码真相源**：后端收敛于 `internal/infra/media/aspect.go`（`Aspect`、`ClassifyAspect`、`ClassifyDisplayAspect`、`ValidStrategyAspect`、`ValidAssetAspect`），供 `files`、`image`、`contentpool`、`slicelibrary`、`production` 共用；前端收敛于 `web/src/shared/utils/mediaAspect.js`。
+   - **全链路横竖屏分流**：
+     - 抓取入池：抖音抓取客户端全接口（含 `/dyRank` `props` 补齐 `width,height`）返回真实视频宽高，写入 `source_contents.aspect`；内容池支持展示与 `?aspect=` 筛选（竖屏内容保留不丢弃）；
+     - 策略与资产：`compose_strategies.aspect` 必填且仅允许 `landscape | portrait`（无 `any`，横竖屏各自建策略）；视频库返回派生 `aspect` 并支持 `?aspect=` 筛选；策略选广告弹窗按策略 `aspect` 过滤，保存时硬校验广告视频 `aspect == strategy.aspect`；片尾池保持单索引 `file-ku/video-slices/index.json`，每条 `Clip` 记录 `width / height / aspect`，`choosePoolResource` 按 `strategy.aspect` 过滤选片（无对应方向切片直接报错）；
+     - 双重门禁：人工建任务选素材与定时/立即选材均按 `strategy.aspect` 过滤（主拦截）；Worker 执行 `InspectMedia` 探测真实 `DisplayWidth / DisplayHeight` 后、启动 FFmpeg 前执行 3 行兜底校验，不匹配立即终态返回 `aspect_mismatch`（0 秒渲染浪费）。
+
+3. **三层合成执行架构与模板配置层级**：
+
+```text
+internal/
+├── infra/media/                      # 层1：跨模块纯媒体工具（ffprobe.go + aspect.go）
+└── modules/production/
+    ├── service/                      # 业务层：策略/任务/权限/状态机/多封面落库（禁止拼 FFmpeg）
+    ├── compose/                      # 运行层：Runner 执行、CAS 缓存、首尾关键帧轻校验、多帧抽取
+    └── executor/
+        ├── registry.go               # 唯一模板注册入口（code + version -> 模板实例）
+        ├── contracts.go              # 通用契约（Executor / Plan / MediaInput / RenderResult）
+        ├── graph/                    # 层2：6 块可复用 FFmpeg 渲染积木
+        │   ├── canvas.go             # 画布计算 + 3 种填充（FitExactScale / FitContainPad / FitBlurFill）
+        │   ├── compose.go            # 画中画+1帧静态阴影 / 音轨归一化 / 多段拼接与转场
+        │   └── encode.go             # EncodeProfile 编码预设与命令行组装
+        └── templates/                # 层3：1 模板 = 1 独立目录
+            └── ad_pip_ending/        # 现行模板（Schema + timeline + 调用 graph.* 编排）
+```
+
+   - **配置层级（`config/compose/templates.toml`）**：采用两层结构——顶层 `[render_defaults]`（全局共享编码参数：`fps / crf / preset / filter_threads`）与各模板 `[templates.<code>]` 下的两个平级分组 **`render`**（技术渲染视觉细节，研发维护，可覆写编码默认值）和 **`params`**（运营表单业务默认值，不含已删除的 `start_seconds / end_seconds` 与无效 `width / height`）。`config.go` 通过 `RenderDefaults + map[string]TemplateDefaults` 动态加载，新增模板无需改写 `config.go`。
+
+4. **Schema 参数类型与资产引用协议**：
    - Schema 通过显式字段属性声明交互形态与校验规则（严禁按 `format: "uri"` 一刀切误判为视频）：
 
 | Schema 声明 | 存储值类型 | 前端渲染组件 | 服务端写校验 & Worker 读取方式 |
 | :--- | :--- | :--- | :--- |
-| `type: "integer"`, `resource_type: "video"` | 整型 `file_id` | 视频库选择器（零手填 ID，支持弹窗搜索、时长/分辨率展示、预览与快捷上传） | 策略写事务内 `files.LockAvailable(tx, ids)` 并校验属于 `video_asset` 且符合权限；Worker 按 `ResourceRequest.FileID` 走 `files.ReadSavedReference` 私有读 OSS + 本地 CAS 缓存 |
+| `type: "integer"`, `resource_type: "video"` | 整型 `file_id` | 视频库选择器（零手填 ID，按策略 `aspect` 自动过滤，支持搜索、时长/分辨率/画幅展示与预览，无上传按钮） | 策略写事务内 `files.LockAvailable(tx, ids)` 并校验属于 `video_asset`、符合权限且 `aspect == strategy.aspect`；Worker 按 `ResourceRequest.FileID` 走 `files.ReadSavedReference` 私有读 OSS + 本地 CAS 缓存 |
 | `type: "integer"`, `resource_type: "image"`（预留） | 整型 `file_id` | 图片库选择器 | 校验属于 `image_asset`；Worker 按 `FileID` 私有读 OSS + CAS |
 | `type: "string"`, `format: "uri"`（无 `resource_type`） | HTTPS URL 字符串 | 普通 URL 文本输入框 | 限制公网 HTTPS、跳转与体积，供非托管外部资源按需使用 |
 | `number` / `integer` / `boolean` | 数值 / 布尔 | 数字框 / 开关 | 按 `minimum` / `maximum` / `editable` / `maximum_from_strategy` 校验 |
 
-   - 策略读取与任务详情返回只读 `video_assets` 摘要映射（`file_id -> {id, name, filename, duration, width, height, size_bytes, resource_path}`），**禁止暴露短期签名 URL**；视频播放经由永久路由 `/api/v1/file-resources/<token>` 按需 307 签发。
+   - 策略读取与任务详情返回只读 `video_assets` 摘要映射（`file_id -> {id, name, filename, duration, width, height, aspect, size_bytes, resource_path}`），**禁止暴露短期签名 URL**；视频播放经由永久路由 `/api/v1/file-resources/<token>` 按需 307 签发。
    - 全局文件删除保护（`internal/bootstrap/routes.go` `ConfigureFileReferences()`）接入 `productionservice.CheckStrategyFileReferences`，策略引用中的视频禁止在视频库或文件管理删除：
 
 ```mermaid
@@ -97,7 +126,7 @@ sequenceDiagram
     participant OSS as 对象存储
 
     par 并发互斥（基于 operations_files FOR UPDATE）
-        Strategy->>DB: BEGIN -> LockAvailable(file_ids) -> 校验 video_asset -> 写 compose_strategies -> COMMIT
+        Strategy->>DB: BEGIN -> LockAvailable(file_ids) -> 校验 video_asset 与 aspect -> 写 compose_strategies -> COMMIT
     and
         Delete->>DB: BEGIN -> LockAvailable(file_id) -> 全量引用检查（含 compose_strategies）
         alt 被策略或下游业务引用
@@ -110,7 +139,7 @@ sequenceDiagram
     end
 ```
 
-3. **策略多组成片与选材调度**：
+5. **策略多组成片与选材调度**：
    - 策略保存团队、类目、有效负责人、模板版本、成片设置数组（`output_settings_json`，每组含稳定 key、名称、适用平台、份数和完整参数默认值）、选材规则、执行方式和额度；不建设置子表或策略版本表。
    - 策略状态 `enabled | disabled`，执行方式 `manual | scheduled`；手动只校验每次素材上限，定时校验每次与每日上限；定时的立即执行共用每日额度但不移动下一计划时间。人工选材创建不计策略额度。
    - 选材先应用全部排除，再按优先级选入；`all | any` 的缺失指标不补零，只有已知谓词足以定论时可短路，否则记录缺失原因。策略执行跳过本策略任何任务历史；人工明确新制作不受该永久拦截。
@@ -139,7 +168,7 @@ sequenceDiagram
 
 `composite_outputs.name` 与 `file_name` 为资产字段，在成功提交事务内写入；名称在首次成功提交时由素材标题与已冻结任务组名生成，此后不随素材改名变化，视频文件名经过路径／控制字符清理并保留实际扩展名。旧记录未知时保持空值，不推造历史。`media_json` 只存真实输出探测的时长、宽高等媒体参数，大小与 Hash 沿用上传校验事实。任务、批次、组、平台及模板参数通过已冻结任务关联读取，不重复建立资产配置表。
 
-生产 Worker 优先获取素材封面，无可用图像时从已校验的最终视频提取首帧。两种来源的 PNG 均经文件服务登记，负责人继承成片负责人（未分配时为创建人）。`media_json.thumbnail_file_id` 以字符串保存真实文件引用；文件元信息保留成片 ID、视频 SHA256 和图像来源（`output_material_cover` 或 `output_first_frame`）；仅后一种来源表示实际取帧。此文件是快速发布可选的封面原图，文件服务为历史展示另行生成 WebP 缩略图。新合成只有视频、缩略图均成功后才提交成片；缩略图失败沿用当前失败/重试流程。成功事务锁定可用文件后写入引用，文件删除检查同一引用。列表/详情在现有授权内返回 `thumbnail` 的文件 ID、授权访问路径和实际宽高。旧成片无图时明确显示未生成，不做兼容回填；需要时重新制作。此能力不新增任务表或图片历史表。
+生产 Worker 在成片输出校验通过后、趁本地成片仍在磁盘时（< 0.6 秒，零额外下载），同步准备**多候选封面**（不再二选一）：① 保留**原素材封面**（`origin_type = output_material_cover`）；② 按 `execution_timeline` 避开广告与片尾片段，从正片前段 25% 及后段 30%、70%（无时间线时回退 10%/45%/80%）自动抽取 **3 张正片截帧**（`origin_type = output_auto_frame`）。所有候选 PNG 均经文件服务登记，负责人继承成片负责人（未分配时为创建人），文件元信息保留成片 ID、视频 SHA256 与图像来源。`composite_outputs.media_json` 记录 `aspect`、`thumbnail_file_id`（默认指向原素材封面，原封面失败时由第 1 张正片截帧自动顺位）及 `cover_candidates`（`[{file_id, origin, frame_ms}]`）。成功事务锁定全部候选文件后写入引用，`output_reference.go` 与成片清理同步保护/回收 `cover_candidates` 中的全部 `file_id`。列表/详情及发布选片在现有授权内返回默认 `thumbnail` 及完整 `cover_candidates` 摘要（含文件 ID、来源、截帧毫秒数、授权访问路径与宽高）。此能力不新增任务表或图片历史表。
 
 再次制作复用 `POST /compose-tasks`，可选 `source_output_id` 与普通 `material_ids/items/config_override` 互斥。服务器从受权源成片与原任务读取原素材、原组稳定 key／名称／平台、原模板版本及最终参数，固定只生成该组一份；客户端不能提交替代的固定参数。仅原版本 Schema 的开放参数可覆盖。原策略须仍启用、原负责人仍有效并匹配策略与原团队／类目，且原模板版本已部署可用；任一缺失明确拒绝，不切换到当前默认组或新负责人。历史无完整快照或无负责人时引导普通新建，不猜补。源成片文件丢失不妨碍利用可获取原素材再制作。
 
@@ -193,12 +222,12 @@ HTTP 请求创建任务后立即返回，不等待下载或 FFmpeg 完成。
 → 创建租约
 → 确认输入对象可用（ready + Stat）；否则按 §5.6 自愈或等待 Cloud 文件准备任务
 → 准备隔离工作目录
-→ 执行 FFprobe 输入校验
-→ 执行 FFmpeg
-→ FFprobe 输出校验
+→ 执行 FFprobe 输入校验与画幅方向（aspect）兜底匹配校验（不匹配直接终态 aspect_mismatch）
+→ 执行 FFmpeg（通过 executor/graph 积木组装）
+→ FFprobe 流/时长校验 + 首帧及尾前 1 秒关键帧轻解码抽检（< 0.2s，不做整片空跑解码）
 → 预留成片 ID，向正式位置上传不可变内容（Content-MD5）
-→ 核对对象大小、完成封面准备
-→ 在同一事务提交 composite_output 与 compose_task = success
+→ 核对对象大小、生成多候选封面（原素材封面 + 3 张正片代表帧）
+→ 在同一事务锁定全部候选封面文件并提交 composite_output 与 compose_task = success
 → 清理临时文件
 ```
 
@@ -332,7 +361,7 @@ FFmpeg / FFprobe 固定在 Cloud Worker 镜像或受控部署产物：
 flowchart LR
     Task["compose_task 领取"] --> Plan["Executor Plan.Resources()"]
     Plan -->|"FileID > 0（视频库/图片库资产）"| Ref["files.ReadSavedReference(file_id)"]
-    Plan -->|"PoolIndexKey（片尾切片池）"| Pool["读取 video-slices/index.json 按种子选片"]
+    Plan -->|"PoolIndexKey（片尾切片池）"| Pool["读取 video-slices/index.json\n按 strategy.aspect 与种子选片"]
     Ref --> CAS{"命中本地 20GB BlobCache\n(sha256 + size)?"}
     Pool --> CAS
     CAS -->|"是"| Link["os.Link() 硬链接进 runDir\n（0 远端下载）"]
@@ -348,9 +377,9 @@ flowchart LR
 
 - **三层文件模型**（统一落入 `operations_files`，按配置桶的规范前缀存储，无历史兼容目录）：
   - **图片库（`image_asset`）**：唯一业务图片上传入口；公开直连读取；无引用删除时短事务打 `deleted_at` 围栏并同步物理删除 OSS 原图与缩略图。
-  - **视频库（`video_asset`）**：唯一业务视频上传入口（`POST /api/v1/video-library` 原子上传入库，自动将 `ffprobe` 探测的 `duration / width / height / format` 写入 `metadata_json`）；无引用删除时短事务打围栏并同步物理删除 OSS 原视频；受 `compose_strategies` 等全量引用保护。
-  - **文件管理（`operations_files`）**：底层全量文件台账（检索、预览、下载、引用保护删除与 OSS 失败重试删除），不再提供重复传图/传视频入口。
-- **配乐切片池**：由 Cloud 抖音客户端及 `cmd/slice-video` 工具获取和入库至 `file-ku/video-slices/`；日常合成只读索引按随机种子选用，不启动常驻模型任务。
+  - **视频库（`video_asset`）**：唯一业务视频上传入口（`POST /api/v1/video-library` 原子上传入库，自动将 `ffprobe` 探测的 `duration / width / height / format` 写入 `metadata_json` 并派生统一 `aspect`，支持 `?aspect=` 筛选）；无引用删除时短事务打围栏并同步物理删除 OSS 原视频；受 `compose_strategies` 等全量引用保护。
+  - **文件管理（`operations_files`）**：底层全量文件台账（检索、预览、下载、引用保护删除与 OSS 失败重试删除，成片封面来源区分 `output_material_cover` 与 `output_auto_frame`），不再提供重复传图/传视频入口。
+- **配乐切片池**：由 Cloud 抖音客户端及 `cmd/slice-video` 工具获取和入库至单索引 `file-ku/video-slices/index.json`（每条 `Clip` 记录 `width / height / aspect`）；日常合成只读索引并按 `strategy.aspect` 与随机种子选用，不启动常驻模型任务。
 
 ## 7. API 与 Contract
 
