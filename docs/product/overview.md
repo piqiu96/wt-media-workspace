@@ -29,14 +29,14 @@
 
 | 模块文档 | 核心职责边界 |
 | :--- | :--- |
-| [用户与账号管理](modules/account.md) | 系统用户、角色与团队归属、社媒账号矩阵、BitBrowser Profile 绑定与代理资源管理 |
-| [内容挖掘](modules/discovery.md) | 抖音链接导入、关键词主动搜索与定时策略监控、团队公共内容池及条件化自动转素材 |
-| [素材生产](modules/production.md) | 素材库/我的素材、合成模板与多组成片策略、Cloud 合成批次与成片管理、全局文件下载中心 |
-| [发布管理](modules/publishing.md) | 发布计划（目标排期与集中工作台）、发布批次（自动配对、软硬两级占用、平台定时发布）、单条任务与手动兜底；V1 优先交付百度与 B 站，预留小红书适配层 |
-| [作品管理](modules/works.md) | 与发布管理平级；下设作品列表与复刻任务，保存已核实公开作品、多平台衰减采集与增量爆款识别、置顶/异常状态及双模式复刻闭环 |
-| [互动管理](modules/interaction.md) | 与作品管理平级；下设评论管理与互动任务，负责跨账号评论展示/回复/置顶/删除，以及本机 Agent 异步互动执行队列 |
-| [运营工具](modules/tools.md) | 独立一级菜单；统一维护视频库、图片库、封面模板与文件管理等跨流程复用资产 |
-| [公开官网与客户端下载](modules/public-site.md) | `/home` 公开落地页、共享登录入口及 Windows / macOS Intel / macOS Apple Silicon 安装包下载分发 |
+| [用户与账号管理](modules/prd-01-account.md) | 系统用户、角色与团队归属、社媒账号矩阵、BitBrowser Profile 绑定与代理资源管理 |
+| [内容挖掘](modules/prd-02-discovery.md) | 抖音链接导入、关键词主动搜索与定时策略监控、团队公共内容池及条件化自动转素材 |
+| [素材生产](modules/prd-03-production.md) | 素材库/我的素材、合成模板与多组成片策略、Cloud 合成批次与成片管理、全局文件下载中心 |
+| [发布管理](modules/prd-04-publishing.md) | 发布计划（目标排期与集中工作台）、发布批次（自动配对、软硬两级占用、平台定时发布）、单条任务与手动兜底；V1 优先交付百度与 B 站，预留小红书适配层 |
+| [作品管理](modules/prd-05-works.md) | 与发布管理平级；下设作品列表与复刻任务，保存已核实公开作品、多平台衰减采集与增量爆款识别、置顶/异常状态及双模式复刻闭环 |
+| [互动管理](modules/prd-06-interaction.md) | 与作品管理平级；下设评论管理与互动任务，负责跨账号评论展示/回复/置顶/删除，以及本机 Agent 异步互动执行队列 |
+| [运营工具](modules/prd-07-tools.md) | 独立一级菜单；统一维护视频库、图片库、封面模板与文件管理等跨流程复用资产 |
+| [公开官网与客户端下载](modules/prd-08-public-site.md) | `/home` 公开落地页、共享登录入口及 Windows / macOS Intel / macOS Apple Silicon 安装包下载分发 |
 
 ---
 

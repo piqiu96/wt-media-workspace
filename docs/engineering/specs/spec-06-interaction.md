@@ -2,7 +2,7 @@
 
 # 互动管理工程设计
 
-本文定义互动管理（`评论管理` 与 `互动任务`）的跨端架构、核心表模型、评论同步调度、本机 Profile 互斥队列与作品状态回写机制。产品规则见 [PRD 第八章：互动管理](../../product/modules/interaction.md)；相邻模块见 [发布管理工程设计](publishing.md)、[作品管理工程设计](works.md)。
+本文定义互动管理（`评论管理` 与 `互动任务`）的跨端架构、核心表模型、评论同步调度、本机 Profile 互斥队列与作品状态回写机制。产品规则见 [PRD 第八章：互动管理](../../product/modules/prd-06-interaction.md)；相邻模块见 [发布管理工程设计](spec-04-publishing.md)、[作品管理工程设计](spec-05-works.md)。
 
 ---
 

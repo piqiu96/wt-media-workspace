@@ -2,7 +2,7 @@
 
 # 前端规范入口
 
-本目录维护 Web / Desktop 共享 Vue 前端的视觉、布局与交互速查规范。双端共源架构与 Tauri 桥接见 [Web 与 Desktop 共源双模前端架构](../../engineering/architecture/frontend-dual-runtime.md)。
+本目录维护 Web / Desktop 共享 Vue 前端的视觉、布局与交互速查规范。双端共源架构与 Tauri 桥接见 [Web 与 Desktop 共源双模前端架构](../../engineering/architecture/arch-frontend-dual-runtime.md)。
 
 ## 三张正交速查卡（一件事只在一处定义）
 

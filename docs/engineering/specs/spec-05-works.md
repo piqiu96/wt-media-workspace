@@ -2,7 +2,7 @@
 
 # 作品管理工程设计
 
-本文定义作品管理（`作品列表` 与 `复刻任务`）的数据模型、多平台指标衰减采集、单作品增量趋势、异常巡检与跨模块复刻编排。产品规则见 [PRD 第七章：作品管理](../../product/modules/works.md)；相邻模块见 [发布管理工程设计](publishing.md)、[互动管理工程设计](interaction.md)。
+本文定义作品管理（`作品列表` 与 `复刻任务`）的数据模型、多平台指标衰减采集、单作品增量趋势、异常巡检与跨模块复刻编排。产品规则见 [PRD 第七章：作品管理](../../product/modules/prd-05-works.md)；相邻模块见 [发布管理工程设计](spec-04-publishing.md)、[互动管理工程设计](spec-06-interaction.md)。
 
 ---
 
@@ -137,7 +137,7 @@ flowchart TD
    - **双模式封面渲染**：`cover_mode='direct'` 时直接基于每条新合成成片缩略图自动居中裁齐目标平台双比例封面；`cover_mode='template'` 时按所选模板渲染（若为业务底图模板且指定了 `background_image_asset_id` 则使用该图片库底图，否则使用新合成成片缩略图）；
    - 准备就绪后创建 `source_type='replication'` 的待发 `publication_batch`（加软预占），复刻单转入 `publish_ready`。
 4. **缺量降量事务**：当部分合成项失败转入 `compose_partial` 时，运营点「按现有 N 条发布」（降量发布）将失败的 `work_replication_item` 标为 `dropped`，仅以成功成片组装 `publication_batch`，同时保留 `work_replication_task.target_count` 原值。
-5. **发布态角标与终态同步**：复刻单进入 `publishing` 后，动态聚合关联 `publication_batch` 的任务状态——存在 `failed / awaiting_human / uncertain` 时置 `has_exception=1`；当关联发布批次进入 `ended` 且无未决任务时，按 `published_count` 与 `target_count` 比较原子收敛为 `completed`、`partial_completed` 或 `failed`（人工取消为 `cancelled`）。
+5. **发布态角标与终态同步**：复刻单进入 `publishing` 后，动态聚合关联 `publication_batch` 的任务状态——存在 `failed / uncertain` 时置 `has_exception=1`；当关联发布批次进入 `ended` 且无未决任务时，按 `published_count` 与 `target_count` 比较原子收敛为 `completed`、`partial_completed` 或 `failed`（人工取消为 `cancelled`）。
 
 ---
 

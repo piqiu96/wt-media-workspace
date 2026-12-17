@@ -6,11 +6,11 @@
 
 - **架构决策**：[ADR-0001：平台依赖能力统一执行架构](../../docs/decisions/0001-platform-runtime-unification.md)
 - **技术设计**：
-  - [平台执行引擎工程设计](../../docs/engineering/specs/platform-runtime.md)
-  - [发布管理工程设计](../../docs/engineering/specs/publishing.md)
-  - [作品管理工程设计](../../docs/engineering/specs/works.md)
-  - [互动管理工程设计](../../docs/engineering/specs/interaction.md)
-  - [社媒账号工程设计](../../docs/engineering/specs/social-accounts.md)
+  - [平台执行引擎工程设计](../../docs/engineering/specs/infra-platform-runtime.md)
+  - [发布管理工程设计](../../docs/engineering/specs/spec-04-publishing.md)
+  - [作品管理工程设计](../../docs/engineering/specs/spec-05-works.md)
+  - [互动管理工程设计](../../docs/engineering/specs/spec-06-interaction.md)
+  - [社媒账号工程设计](../../docs/engineering/specs/spec-01-social-accounts.md)
 - **研发规范**：[研发交付流](../../docs/standards/workflow/delivery-workflow.md)
 
 ## 2. 本阶段 CHG 切片（三阶段有序推进）

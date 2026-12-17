@@ -7,8 +7,8 @@
 ## 目录结构
 
 - **全局架构（`architecture/`）**：跨四仓长期不变的拓扑、职责边界与通信底座
-  - [全局运行架构与跨端通信规约](architecture/system-architecture.md)：四仓职责红线、三类通信模型、存储分工、会话/Agent Token 安全与并发恢复。
-  - [Web 与 Desktop 共源双模前端架构](architecture/frontend-dual-runtime.md)：`wt-media-cloud/web` 单一 Vue 源码双应用装配、Runtime 桥接与构建契约。
+  - [全局运行架构与跨端通信规约](architecture/arch-system.md)：四仓职责红线、三类通信模型、存储分工、会话/Agent Token 安全与并发恢复。
+  - [Web 与 Desktop 共源双模前端架构](architecture/arch-frontend-dual-runtime.md)：`wt-media-cloud/web` 单一 Vue 源码双应用装配、Runtime 桥接与构建契约。
 - **专题工程设计（[specs/](specs/README.md)）**：仅针对涉及跨端状态协同、复杂并发调度或特殊存储机制的模块按需建立（常规单仓 CRUD 不建 Spec）。
 
 ## 写作与维护铁律

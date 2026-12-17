@@ -30,7 +30,7 @@
 | :--- | :--- |
 | `docs/README.md` | 静态文档树总索引 |
 | `docs/product/` | 产品总览（`docs/product/overview.md`）与各业务模块需求规则（`docs/product/modules/`） |
-| `docs/engineering/architecture/` | 全局拓扑通信（`docs/engineering/architecture/system-architecture.md`）与前端共源双模架构（`docs/engineering/architecture/frontend-dual-runtime.md`） |
+| `docs/engineering/architecture/` | 全局拓扑通信（`docs/engineering/architecture/arch-system.md`）与前端共源双模架构（`docs/engineering/architecture/arch-frontend-dual-runtime.md`） |
 | `docs/engineering/specs/` | 复杂跨端模块的专题工程设计 |
 | `docs/contracts/` | 跨仓协议归属地图与兼容性规则（具体 Schema 归提供方代码仓） |
 | `docs/decisions/` | 极少数影响全局架构或技术选型的重大 ADR |

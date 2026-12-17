@@ -2,7 +2,7 @@
 
 # 前端视觉与样式规范（Visual & Tokens）
 
-本卡仅规定 **CSS 复用层级、颜色/字号/间距 Token、组件视觉等级与样式红线**。前端双模架构见 [共源双模架构](../../engineering/architecture/frontend-dual-runtime.md)，页面分区与容器选型见 [页面布局规范](page-layout.md)，点击与反馈行为见 [交互与反馈规范](interaction-feedback.md)。公共组件活画廊位于 Cloud [web/example/common/](https://github.com/piqiu96/wt-media-cloud/blob/main/web/example/common/README.md)（直接运行正式 `src/shared/ui/` 与主题样式，禁止保留与现行规范冲突的原生 HTML/CSS 示例）。
+本卡仅规定 **CSS 复用层级、颜色/字号/间距 Token、组件视觉等级与样式红线**。前端双模架构见 [共源双模架构](../../engineering/architecture/arch-frontend-dual-runtime.md)，页面分区与容器选型见 [页面布局规范](page-layout.md)，点击与反馈行为见 [交互与反馈规范](interaction-feedback.md)。公共组件活画廊位于 Cloud [web/example/common/](https://github.com/piqiu96/wt-media-cloud/blob/main/web/example/common/README.md)（直接运行正式 `src/shared/ui/` 与主题样式，禁止保留与现行规范冲突的原生 HTML/CSS 示例）。
 
 ---
 
