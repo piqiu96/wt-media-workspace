@@ -466,3 +466,11 @@ Cloud 后端 `373d3512`，前端及最终提交 `acce98107ed83783d23d13e19854e81
 管理员和高级运营的「我的素材」为空，检查空态。其余有数据的 26 组表格均实测滚动，右侧操作列位置不变，左边界 1 px 且有投影，首行按钮距操作单元格边缘最少 17 px。多选列固定，批次标签与数字实测为 12 px 和 24 px。关联速览无外层卡片，临时链接复制、日志、返回栈及放弃危险确认通过，放弃操作在确认框取消。六组均无控制台错误、HTTP 4xx/5xx 或页面横向溢出。
 
 `node /tmp/reviewstates.cjs 3 "$width"` 另测两种视口。真实数据中百度为未安排，列表与详情一致。缺少已安排、已发布和部分失败的本地样本，通过 Playwright 拦截只读列表响应补测三平台不同状态，以及任务排队、批次排队和部分失败的橙色徽标。未向外部平台发稿。解除拦截后验证成片和素材的未下载筛选，排除表格零高度占位行后所有可见业务行均匹配。
+
+### Phase 2 复审 P2 收口与实图视觉精修 · 2026-12-18
+
+Cloud `63e7c6ed`。直接修复第二轮独立复审 4 项非阻塞 P2 细节（`output_page_mysql.go` 空切片守卫与按 `composite_output_id` 索引查询、`task_handler.go` 冲突文案对齐、`ComposeTaskCreateDialog.vue` 再次制作优先展示中文模板名、`ComposeStrategyExecutionPreview.vue` / `ComposeTaskMaterialSelector.vue` 首行标题层级恢复），并基于 `http://127.0.0.1:5173`（`1440×900`）真机截图走查完成全站公共层与内容生产四页的视觉质感精修：
+
+- **公共组件层**：收紧 `ResourceDescriptions` 默认标签列宽（`144px → 108px`，`创建时配置` 长参数区局部放宽至 `152px` 避免省略号截断）；`ResourceDetailPage` 吸底栏补柔和顶阴影与底部留白；`ResourceOverlay` 对话框上限调至 `calc(100dvh - 64px)` 保留上下呼吸边距；`ResourceDateRange` 居中对齐范围分隔符；`resource-name-link.css` 为预览胶囊补内边距并在表格及详情描述内统一单行省略截断。
+- **生产列表与详情/弹窗**：`ComposeStrategyPage` 放宽 ID 列（`112px`）消除 4 位 ID 截断；`ComposeTasksPage` 任务列表将 `状态` / `成片` 提前至首屏可见，任务批次将 `全批进度` 紧跟 `批次名称` 并收紧为双行紧凑布局；`ComposeOutputTable` 改用横向 `72×42` 圆角缩略图 + 双行信息混排；`ComposeOutputDetail` 补视频首帧 `poster` 与圆角、结构化规格条与同行 `复制临时链接`、带框候选封面卡片与状态胶囊行；`ComposeTaskDetailContent` 升级等宽带级色日志控制台与步骤摘要卡、`执行时间线` 分隔；`ComposeRelatedDetail` 升级素材速览（封面、标签、3 列互动指标卡、原视频链接）与批次摘要；`ComposeBatchProgress` 详情态升级 5 张指标卡。
+- **自动化与浏览器复验**：Cloud `go test ./...` 全部通过，`npm --prefix web test -- --run` 185 文件 / 1365 项通过，`npm --prefix web run build`（9.75 秒）、`test:example`（7/7）、`build:example`（7.57 秒）与 `git diff --check` 全部通过；浏览器实图复验覆盖策略/任务/批次/成片列表与详情、日志弹窗、素材速览及素材库无回归。
