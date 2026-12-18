@@ -474,3 +474,13 @@ Cloud `63e7c6ed`。直接修复第二轮独立复审 4 项非阻塞 P2 细节（
 - **公共组件层**：收紧 `ResourceDescriptions` 默认标签列宽（`144px → 108px`，`创建时配置` 长参数区局部放宽至 `152px` 避免省略号截断）；`ResourceDetailPage` 吸底栏补柔和顶阴影与底部留白；`ResourceOverlay` 对话框上限调至 `calc(100dvh - 64px)` 保留上下呼吸边距；`ResourceDateRange` 居中对齐范围分隔符；`resource-name-link.css` 为预览胶囊补内边距并在表格及详情描述内统一单行省略截断。
 - **生产列表与详情/弹窗**：`ComposeStrategyPage` 放宽 ID 列（`112px`）消除 4 位 ID 截断；`ComposeTasksPage` 任务列表将 `状态` / `成片` 提前至首屏可见，任务批次将 `全批进度` 紧跟 `批次名称` 并收紧为双行紧凑布局；`ComposeOutputTable` 改用横向 `72×42` 圆角缩略图 + 双行信息混排；`ComposeOutputDetail` 补视频首帧 `poster` 与圆角、结构化规格条与同行 `复制临时链接`、带框候选封面卡片与状态胶囊行；`ComposeTaskDetailContent` 升级等宽带级色日志控制台与步骤摘要卡、`执行时间线` 分隔；`ComposeRelatedDetail` 升级素材速览（封面、标签、3 列互动指标卡、原视频链接）与批次摘要；`ComposeBatchProgress` 详情态升级 5 张指标卡。
 - **自动化与浏览器复验**：Cloud `go test ./...` 全部通过，`npm --prefix web test -- --run` 185 文件 / 1365 项通过，`npm --prefix web run build`（9.75 秒）、`test:example`（7/7）、`build:example`（7.57 秒）与 `git diff --check` 全部通过；浏览器实图复验覆盖策略/任务/批次/成片列表与详情、日志弹窗、素材速览及素材库无回归。
+
+### 人工走查 9 项精修与实图复验 · 2026-12-19
+
+Cloud `d85b142f`。按人工走查确认的 9 项体验修复及 1 项策略详情细节补全收口并复验：
+
+- **公共描述布局与页头去噪**：`descriptionLayout.js` 将宽容器（`>= 640px`）默认双列阈值由 `>= 4` 放宽至 `>= 2`，策略详情「执行设置」与素材详情「使用情况 / 视频文件」统一呈一行两列；移除合成策略、合成任务、成片管理三页标题下方灰色副标题说明。
+- **合成任务详情、列表与日志统一**：`ComposeTaskDetailContent.vue` 还原 3 白卡结构（`任务信息 / 执行进度 / 合成配置快照`），以 TDesign 原生 `<t-steps>` 呈现「准备素材 → 视频合成 → 保存成片」3 阶段进度与运行中进度条，并将「合成日志」弹窗收口为全站标准 `ResourceSection + ResourceDescriptions` 与浅灰等宽诊断日志框；`ComposeTasksPage.vue` 任务列表移除「任务批次」列、保留「关联素材」列，并将状态与耗时/进度内联展示；`ComposeStrategySummary.vue` 补齐长参数标签列宽（`152px`）与区块间距。
+- **素材详情抽屉与团队使用口径**：`materials/labels.js` 将团队使用统一为 `N 人 M 成片`（无操作人时为 `M 成片`），列表与详情分别使用轻胶囊/预览胶囊展示；`MaterialDetailDrawer.vue` 升级顶部横向圆角封面信息卡，`MaterialPerformance.vue` 升级 4 项浅灰指标块。
+- **成片轻量预览与云端链接规范**：`ComposeRelatedDetail.vue` 与 `MyOutputsPage.vue` / `ComposeOutputTable.vue` 支持点击成片缩略图或标题直接弹出 `640px` 轻预览框内嵌 `<video>` 即点即播并一键跳转详情；`ComposeOutputDetail.vue` 云端文件名改为可点击打开的新窗口链接，右侧统一为 `CopyIcon` 图标复制按钮。
+- **自动化与浏览器复验**：`npm --prefix web test -- --run` 185 文件 / 1365 项全通过，`npm --prefix web run build`（9.77 秒）、`test:example`（7/7）、`build:example`（7.87 秒）与 `git diff --check` 全通过；`http://127.0.0.1:5173`（`1440×900`）真机截图复验覆盖策略/任务/成片/素材全部 9 项改动与策略参数展示无截断。
