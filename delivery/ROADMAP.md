@@ -17,7 +17,7 @@
 
 活跃交付项见 [`delivery/LEDGER.md`](LEDGER.md)，阶段看板见 [`delivery/milestones/`](milestones/README.md)（阶段签收完结后即退场）：
 
-- 当前无在途 L2 Milestone；正在推进 L1 单仓演进 **[CHG-20261217-002](active/CHG-20261217-002/change.md)**（全系统 `aspect` 统一基准、横竖屏分流、合成三层积木抽象与成片多候选封面）。
+- 当前无在途 L2 Milestone；正在推进 L1 演进 **[CHG-20261217-002](active/CHG-20261217-002/change.md)**（Phase 1 已完结：`aspect` 画幅统一、三层合成积木与多候选封面；Phase 2 进行中：内容生产体验与状态机重构、实时进度与脱敏日志、OSS 去冗余回读及生产历史原型退场）。
 
 *(原 `M-platform-runtime` 与 `M-oss-storage` 下属全部 CHG 已合入四仓 `origin/main` 并完成看板退场。)*
 
@@ -25,7 +25,7 @@
 
 ## 3. 后续延后项与运维待办（Backlog）
 
-- **TODO（原型清理）**：评估并清理 `wt-media-cloud/web/example/proto/publishing-design` 下已转正上线的历史孵化原型。
+- **TODO（原型清理）**：评估并清理 `wt-media-cloud/web/example/proto/publishing-design` 下其余已转正上线的历史孵化原型（内容生产原型已纳入 `CHG-20261217-002` Phase 2 退场）。
 - **小红书平台发布、指标与互动适配**（基于已落地的 `platforms/xhs/` 自治包完成真机联调与全链路开放）。
 - **运营工具媒体工具箱扩展**（图片库/视频库压缩、裁切等专题规划）。
 - **全端正式版打包、升级、诊断与跨平台稳定性回归**（基于 `releases/manifests/` 发版验证链）。
