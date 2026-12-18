@@ -6,4 +6,4 @@ Completed or superseded slices leave this index after their remaining work has a
 
 | Change | Title | Status | Current Repository |
 |---|---|---|---|
-| CHG-20261217-002 | 全系统媒体画幅 `aspect` 基准统一、合成三层积木抽象与成片多候选封面 | VERIFYING | wt-media-cloud、wt-media-workspace |
+| CHG-20261217-002 | 内容生产全链路重构（`aspect` 画幅统一、三层合成积木、体验与可观测性重构、OSS 上传去冗余回读） | VERIFYING | wt-media-cloud、wt-media-workspace |

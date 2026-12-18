@@ -8,7 +8,7 @@ risk: M
 verify_scenarios: ["fast", "repo", "real"]
 ---
 
-# CHG-20261217-002: 全系统媒体画幅 `aspect` 基准统一、合成三层积木抽象与成片多候选封面
+# CHG-20261217-002: 内容生产全链路重构（`aspect` 画幅统一、三层合成积木、体验与可观测性重构、OSS 上传去冗余回读）
 
 ## Change
 
@@ -189,14 +189,160 @@ verify_scenarios: ["fast", "repo", "real"]
 
 ---
 
+## Phase 2：内容生产体验重构、真·实时进度与脱敏日志、OSS 上传去冗余回读及旧原型/垃圾代码退场
+
+Phase 1（Task 1–7）已在当前分支 `feat/compose-aspect-and-covers` 完成并验证绿灯。本阶段在同一分支与 PR（Cloud `#69` / Workspace `#96`）内继续完成内容生产（合成策略、合成任务、成片管理、我的素材）的产品体验、可观测性与 OSS 上传性能终态收口。
+
+### Phase 2 强制执行红线（Codex 必读）
+
+1. **严禁直接照抄原型造特例或套娃组件（最高优先级）**：
+   - 审定原型仅作为交互流程、信息层级与状态逻辑参考，**严禁**把原型里的原生 HTML/CSS 样式直接搬成业务私有组件或局部覆盖样式。
+   - **100% 优先复用现有正式公共组件与 TDesign 原生组件**：`ResourceListPage`、`ResourceDataTable`、`ResourceFilterBar`、`ResourceDetailPage`、`ResourceSection`、`ResourceOverlay`、`ResourceRowActions`、`ResourceNameLink`、`ResourceStatusTag`、`ResourceEmptyState`、`opColumnWidth.js`、`datetime.js`，以及 TDesign `t-dialog / t-drawer / t-switch / t-input-number (theme="normal") / t-progress / t-tabs / CopyIcon`。
+   - 凡属全站共性规范修复（固定操作列宽、日期补零、默认 10 条/页、行内复制图标、Toast 顶部居中、`Esc` 关闭、Switch 非危险确认），**统一修改公共组件/工具层**让全站受益，严禁在 `compose/` 或 `materials/` 内打特例补丁或给公共组件层层套娃；改任何公共组件必须回归确认不破坏其他已上线页面（内容池、素材库、发布管理、视频库等）。
+   - 独立详情/编辑/新建页**统一复用 `ResourceDetailPage.vue`**（单 `<h1>`、切入滚回顶部、左下角浅灰「返回」），**严禁误用带右上角 `×` 的 `ResourceOverlay fullWidth`**。
+2. **果断清理垃圾与过时代码（零历史兼容、零过度防御）**：
+   - 系统尚未正式上线，**禁止保留任何历史兼容分支、兜底适配或死代码**；若遇到本地测试脏数据阻塞迁移，直接清理数据。
+   - 必须彻底删除清单：
+     1. 彻底删除 `execution_uncertain` 隔离态、`POST /api/v1/compose-tasks/:task_id/uncertain-review` 接口/Handler/Service/Repo、`compose_task_attempts` 上 `uncertain_review_actor_id / uncertain_review_evidence / uncertain_reviewed_at` 列、`compose_worker_capacity` 中的 `execution_uncertain` 占位逻辑，以及前端核对弹窗与表单；
+     2. 彻底删除「成片批次」Tab 及其后端聚合接口 `GET /api/v1/compose-output-materials`、前端组件/Store/API 封装与测试；
+     3. 彻底删除前端「停止中」独立状态展示与新建任务 `remake_confirmed` 强勾复选框；
+     4. 彻底删除 `storage_content_claims` 表/仓库/依赖注入，以及 `immutable.go` 中的 `If-None-Match: *`、`412` 分支、写前 `matches` 预查与写后全量 `GET` 回读；删除 `execution.go` / `material_prepare.go`（及无用 `confirm`）/ `files/service.go` 的重复 `Stat`；无真实生产调用的死辅助函数（如仅测试调用的 `compose/upload.go` `VerifyUpload`）一并核查清理；
+     5. 彻底退场删除 Cloud 内已过时的内容生产历史原型（`web/example/proto/publishing-design/production/` 及其在路由、导航、README 与 `package.json` 中的内容生产引用与测试）。
+3. **网络层零花活红线**：
+   - 保持 `internal/infra/storage/minio.go` 标准 `minio.New(...)` 配置，**严禁在代码里写任何代理绑定、绕过代理或自定义网络路由花活**；不新增 ETag/MD5 旁路文件；分片并行上传与渲染/上传拆池本轮不做。
+
+---
+
+### Phase 2 任务清单（Task 8–14，继续在 `wt-media-cloud` 当前分支实施）
+
+#### Task 8：契约更新与数据库迁移
+1. 更新 `contracts/cloud-api/v1/` 与 `contracts/business-schemas/v1/content-production.yaml`：
+   - 删除 `POST /api/v1/compose-tasks/{task_id}/uncertain-review` 与 `GET /api/v1/compose-output-materials`；
+   - `compose_tasks` 列表/详情响应补齐 `material_title`、`batch_name`、`output_name`、`output_thumbnail_url`；
+   - `compose_task_attempts` 响应增加 `logs_json`（脱敏结构化日志数组），移除 `uncertain_review_*` 字段；
+   - `compose_tasks` 取消/重试与批量重试/取消明确 `cancelled` 为严格终态不可重试，且允许本人/高级运营/管理员操作。
+2. 新增数据库迁移 `migrations/20261218_146_compose_logs_and_cleanup.sql`：
+   - `compose_task_attempts` 新增 `logs_json JSON NULL AFTER steps_json`；
+   - `compose_task_attempts` 删除 `uncertain_review_actor_id`、`uncertain_review_evidence`、`uncertain_reviewed_at` 三列；
+   - `DROP TABLE IF EXISTS storage_content_claims;`（退场旧路径账本表，改由内容寻址路径 `ID + SHA256` 原生防不同内容覆盖）；
+   - 清理 `compose_tasks` / `compose_task_attempts` 中残留的 `execution_uncertain` 测试记录（如有）。
+
+#### Task 9：OSS 内容寻址路径（`ID + SHA256`）与极简上传收口（6 类业务统一，摆脱 Garage 条件写限制）
+实测确认当前存储 **Garage v2.3.0 不支持 S3 `If-None-Match` 条件写**；为彻底根治覆盖风险并精简存储链路，6 类正式写入（**合成成片、原素材准备、文件库上传与封面/生成图、发布裁切封面、片尾视频切片、复刻转独立素材**）统一升级为 **内容寻址路径（`<id>_<sha256>.<ext>`）**：
+1. **6 类对象路径统一含完整 64 位 `SHA256`（完整 `object_key` 仍写入各自业务表，下载展示文件名不变）**：
+   - 合成成片：`media-ku/finalVideo/<output_id>_<sha256>.mp4`（`execution.go` 先对本地输出算 `size, digest` 再拼 `formalKey`）；
+   - 原素材 / 复刻素材：`storage.SourceKey(materialID, digest, ext)` → `media-ku/material/<material_id>_<sha256>.<ext>`；
+   - 文件库上传（视频/广告/图片/成片封面/模板图）：`file-ku/files/<subprefix>/<file_id>_<sha256>.<ext>`（复用已算好的 `f.SHA256` 替代随机后缀）；
+   - 发布裁切封面：`file-ku/files/generated/publication/<file_id>_<sha256>.<ext>`（复用已算好的 `expected` 替代随机后缀）；
+   - 片尾视频切片：`file-ku/video-slices/<stem>_<sha256>.mp4`（完整 `location` 写入 `index.json`）；
+   - 已存量保留对象（如视频 `299`、现有 2 条切片）继续按库中/索引中已存 `object_key` 正常读取，无需重写历史对象。
+2. **彻底退场 `storage_content_claims` 并精简 `immutable.go` 为 3 步上传**：
+   - 彻底删除 `internal/infra/storage/repository/content_claims.go`、`ContentClaims` 接口与全部装配/单测引用；
+   - 导出哨兵错误 `ErrObjectSizeMismatch`；
+   - `PutImmutable` / `PutObserved` 极简为 3 步：① 校验 `digest / size > 0`；② 直接上传（`0` 写前 `HEAD`、删除 `SetMatchETagExcept("*")` 与 `412` 分支、保留整对象 `SendContentMd5: true` 与分片 `Md5Base64`，`putImmutableMultipart` 支持可选轻量进度回调用于 Task 10 上报 `85% ~ 96%`）；③ 上传成功后执行 **1 次 `Stat` 校验对象大小**（大小不一致返回 `ErrObjectSizeMismatch`，`0` 写后全量 `GET` 回读，`Stat` 超时/失败不得删除已上传对象）；
+3. **清理调用方重复 `Stat` 与保持错误分类**：
+   - 清理 `execution.go`、`material_prepare.go`（及失效 `confirm`）、`files/service.go` 的第二次 `Stat`；
+   - `execution.go` 与 `material_prepare.go` 依据 `ErrObjectSizeMismatch` 保持原有终态与瞬时重试分类不变；
+   - 更新 `slicelibrary/service.go` 过时注释，核查并清理无生产调用的死代码；
+   - 同步更新 `immutable_test.go` 及 6 类业务调用方单测（断言路径含 `SHA256`、新路径不同内容物理隔离、写前 `HEAD = 0` / 写后 `GET = 0` / 写后 `HEAD = 1`、大小不符拦截 `ErrObjectSizeMismatch`）。
+
+#### Task 10：后端状态机瘦身、三层自动命名、真·实时进度与脱敏结构化日志
+1. **彻底退场垃圾逻辑与修正权限/重试漏洞**：
+   - 删除 `execution_uncertain` 与 `uncertain_review` 全套代码，租约过期恢复直接转可重试 `failed`（`error_code = "worker_interrupted"`，中文摘要「云端执行中断，可重试」）；`compose_worker_capacity` 仅统计 `running`；
+   - 删除 `GET /api/v1/compose-output-materials` 聚合路由、Handler、Service 与 Repo；
+   - 修正 `batches.go` 禁止单条或批量重试 `cancelled` 任务（严格终态），批量 `retry` 自动跳过 `cancelled` 与不可重试硬失败并在响应中说明跳过条数；
+   - 对齐任务与批次取消/重试权限：**本人、高级运营、管理员**均可取消或重试可恢复失败项。
+2. **三层全自动命名与真实业务名投影**：
+   - 批次名称默认 `<策略名> YYYYMMDD-HHmm`（留空后端自动生成）；
+   - 任务 `display_name` 清洗掉 `#话题 / @作者` 噪声，保留纯素材标题；
+   - 成片 `composite_outputs.name`：单组成片设置直接用清洗后纯素材标题，多组成片设置用 `<清洗后素材标题>（<成片设置名>）`（去掉旧中点 `·`）；本机下载文件名仍带 `-<成片ID>.mp4`；
+   - `GET /compose-tasks` 与详情补齐返回 `material_title`、`batch_name`、`output_name`、`output_thumbnail_url`。
+3. **真·实时进度（FFmpeg + 分片上传）**：
+   - `compose/probe.go` + `runner.go`：主合成 FFmpeg 命令追加 `-progress pipe:1 -nostats`，流式解析 `out_time_us` 映射至 `20% ~ 85%`；
+   - `execution.go` 接入 `putImmutableMultipart` 进度回调映射至 `85% ~ 96%`；
+   - 统一 **2 秒且 ≥2% 节流** 复用 `ReportComposeProgress` 上报（不新增表或 WebSocket）；
+   - 取消运行中任务保持 `cancel_requested` 防重复点标记，Worker 终止 FFmpeg 后直接落 `cancelled`。
+4. **脱敏结构化日志 `logs_json`**：
+   - 每次 attempt 增量写入 `logs_json`（上限 80 条 `{ts, level, stage, event, detail}`），覆盖 `task.claimed / source.probed / resources.ready / ffmpeg.start / ffmpeg.progress / ffmpeg.done / upload.done(duration_ms, size_bytes, avg_mbps) / upload.stat_verified(duration_ms) / covers.done(count, duration_ms)` 及失败时脱敏后的末尾 5 行关键 stderr；严禁凭据、签名 URL、本机绝对路径；
+   - `GET /compose-tasks/:task_id/attempts` 对本人/高级运营/管理员统一返回完整脱敏 `logs_json`。
+
+#### Task 11：全站公共前端组件与工具统一收口（绝不在业务层写特例）
+1. **`web/src/shared/ui/resource/opColumnWidth.js`**：将 `CELL_CHROME_PX` 由 `16` 修正为与 `resource-data-table.css`（`padding: 10px 16px`）一致的 `32`，按 `14px/字` + `8px` 缓冲计算；各调用方统一传入最长动态按钮文案（如 `重新下载`、`取消未完成`）与真实 `primary/loading` 态；确认固定右操作列左边界线与投影清晰、1280px/1440px 无裁切重叠。
+2. **`web/src/shared/utils/datetime.js`**：`formatDateTime` 月/日改为 `2-digit`，全站统一输出 `YYYY/MM/DD HH:mm`（不带秒），窄表格列自动将 `HH:mm` 折放第二行。
+3. **公共列表与反馈规范对齐**：
+   - `ResourceListPage` / 4 个内容生产列表及子表默认分页收敛为 `10` 条/页（可选 `10/20/50`）；
+   - 统一封装或复用行内 ID 复制图标按钮（TDesign `CopyIcon`，不用文字「复制」）；
+   - 全局 Toast/Message 确保不遮挡右侧抽屉/弹窗右上角 `×`；`ResourceOverlay` 支持 `Esc` 关闭；
+   - 数值框统一 `theme="normal"`（清理 `ComposeStrategyPage.vue` / `ComposeStrategySettings.vue` 的 `theme="column"`）；
+   - 回归检查其他页面（内容池、素材库、发布、视频库等）无任何视觉回归。
+
+#### Task 12：四大内容生产页面重构（严格复用公共组件）
+1. **统一 4 档「下载状态」（成片管理 + 我的素材 100% 同口径）**：
+   - 彻底弃用 `可用 / 待准备 / 准备中 / 未核验`，统一映射为 **`未下载 / 下载中 / 已下载 / 下载失败`**；
+   - 修正 `MaterialDetailDrawer.vue:102` 将 `cancelled` 映射为 `not_downloaded`（未下载）；
+   - 列表操作列绝不出现「打开文件」，`已下载` 行隐藏「下载」按钮；下载中「取消下载」统一放在详情页进度条同行右侧；Desktop Bridge 补齐成片 `revealSavedFile` 以支持详情页「打开文件 / 打开目录」。
+2. **合成策略（`ComposeStrategyPage`）**：
+   - 列序严格按 `ID | 策略名称 | 画幅方向 | 合成模板 | 执行计划（不展示选材规则数）| 类目 | 团队（管理员）| 负责人 | 状态（内联 Switch）| 操作`；
+   - 普通运营可只读查看团队策略，Switch 置 `disabled`、操作列仅「详情」；Switch 停用确认改非危险主题（修正 `ComposeStrategyPage.vue:514`）；
+   - 策略详情与新增/编辑均复用 **`ResourceDetailPage.vue`**（详情 4 白卡，执行记录放主区且行「详情」弹 `560px` 批次摘要弹窗不跳走；编辑保留全字段、通栏虚线新增组按钮与模板说明弹窗）。
+3. **合成任务（`ComposeTasksPage` + 新建/再次制作/详情）**：
+   - 顶部纯文字双 Tab：`任务列表 | 任务批次`（默认任务列表，切 Tab 隔离 `status` 筛选）；活跃任务 3 秒静默轮询（有勾选行暂停）、无活跃 10 秒轮询；
+   - 列表与批次按 5 态×3 阶段（准备素材 / 视频合成 / 保存成片）与 6 态互斥推导（`已处理 X / N`）渲染；多选仅允许 `排队中 / 合成中 / 可重试失败`（准确禁用 Tooltip），取消均走红色危险确认弹窗；
+   - **新增合成任务 & 再次制作**均改为 `ResourceDetailPage.vue` 独立页（3 白卡，删 `remake_confirmed` 强勾框，实时预计数量汇总放吸底栏「创建任务」主按钮左侧）；
+   - **任务详情（3 白卡） & 批次详情（2 白卡）** 均改为 `ResourceDetailPage.vue` 独立页（基础信息卡置顶、支持 `批次详情 → 子任务详情 → 返回原批次` 返回栈；排队中/合成中任务详情右下角提供「取消任务」、可重试失败提供「重试」；全员可打开 `800px`「查看合成日志」弹窗切换历次尝试并一键复制诊断信息）。
+4. **成片管理 & 我的素材**：
+   - 删除「成片批次」Tab 与无用组件/Store；列表去重复「适用平台」列、行首放「去发布」（非管理员）、管理员禁用不可下载项勾选；从批次「查看成片」跳入时在筛选栏显式回显所属批次；
+   - 成片详情改为双栏 `ResourceDetailPage.vue`（左 2 卡：播放器 + 云端/本机文件 + 4 候选封面；右 3 卡：基本信息、发布情况[纯无灰框左标签键值对，不放「查看发布任务」]、制作来源 + 标准 `ResourceSection`「创建时配置」）；
+   - 5 类关联速览弹窗（素材/策略/批次/任务/成片）统一复用 `ResourceNameLink` + `ResourceOverlay kind="dialog"`；素材抽屉沿用 800px `MaterialDetailDrawer.vue`，补齐 4 档下载状态、未下载态「下载」按钮与平台作品 ID 图标复制；
+   - 全页面零装饰箭头（`↗/▾/←`）、零中点 `·` 滥用、零正文 `font-medium/<strong>`、零研发黑话外溢。
+
+#### Task 13：退场 Cloud 内历史内容生产原型
+1. 彻底删除 `wt-media-cloud/web/example/proto/publishing-design/production/` 整个目录及其内容生产单测；
+2. 清理 `web/example/proto/publishing-design/routes.js`、`OperationsNavigation.vue`、`web/example/README.md`、`web/example/proto/publishing-design/README.md` 及 `web/package.json`（`test:example`）中指向内容生产原型的菜单、路由、说明与测试引用（保留 `web/example/common/` 活画廊与尚未退场的发布/挖掘原型）；
+3. 确认 `npm --prefix web run test:example` 与 `npm --prefix web run build:example` 均通过。
+
+#### Task 14：Phase 2 自主测试-修复闭环与真实环境端到端验收（无人值守强制循环）
+
+Codex 必须严格按 **4 道阶段门禁（Stage Gate）** 执行「测试 → 定位根因 → 修复 → 全量复测」循环，**任一门禁未全绿禁止跳入下一步或提前交差**：
+
+1. **Gate 1（Task 8–10 后端完成后）**：
+   - 运行 `go test ./...` 与 `git diff --check`，并 grep 确认后端零 `execution_uncertain` / `uncertain_review` / `compose-output-materials` / `storage_content_claims` / `ContentClaims` 残留；
+   - 失败即修，直至全包单测 0 失败。
+2. **Gate 2（Task 11–13 前端与旧原型退场完成后）**：
+   - 运行 `npm --prefix web run build`、`npm --prefix web test -- --run`、`npm --prefix web run test:example`、`npm --prefix web run build:example`、`git diff --check`；
+   - grep 确认前端零 `execution_uncertain` / `uncertain_review` / `compose-output-materials` / `remake_confirmed` / `theme="column"` / `web/example/proto/publishing-design/production` 残留，且未在 `compose/` 或 `materials/` 下自造套娃公共容器；
+   - 失败即修，直至全部构建与单测 0 失败。
+3. **Gate 3（真实服务 + 真机合成 + Playwright 双视口回归循环）**：
+   - 应用迁移 `20261218_146_compose_logs_and_cleanup.sql` 并重启本地全套服务（Cloud / File Transfer Worker / Compose Worker / Compose Scheduler / Web），核验进程健康；
+   - **OSS 内容寻址与去冗余实测**：验证 6 类新路径均含 `ID + SHA256`（不同内容物理隔离，不依赖 Garage `If-None-Match`），验证小图与分片大视频上传「写前 HEAD = 0、写后 GET = 0、写后 HEAD = 1」且 `storage_content_claims` 表已删除；
+   - **真实合成实测**：用策略 `1030` 真实创建合成任务，观测前端 3 秒轮询实时进度（20%~85% 渲染 + 85%~96% 上传）、「查看合成日志」弹窗 `upload.done / upload.stat_verified / covers.done` 分段耗时、三层自动命名与 4 候选封面；
+   - **Playwright 真机浏览器双视口巡检（`1440×900` & `1280×800`）**：
+     - 覆盖「我的素材」「合成策略（列表/详情/编辑）」「合成任务（任务列表/任务批次/新建独立页/任务详情/批次详情/合成日志弹窗/返回栈）」「成片管理（列表/详情/再次制作）」及三角色权限隔离；
+     - 顺带抽检「内容池 / 素材库 / 视频库 / 发布管理」确认公共组件修改无回归；
+     - 断言零 console error、零 4xx/5xx 死请求、`1440×900` 无列溢出遮挡、`1280×800` 固定右操作列无裁切硬切、独立页仅 1 个 `<h1>` 且左下角为灰色「返回」；
+   - **发现任何问题 → 立刻修复 → 重跑受影响的单测 + 重新重启/构建 + Playwright 复检，直至连续一轮全项 PASS**。
+4. **Gate 4（收尾证据与治理校验，禁止合并 main）**：
+   - 将 Phase 2 全部命令、实测耗时数据、OSS 验证结果与浏览器回归结果追加写入本单 `## Verification`，勾选 Phase 2 `Done When`，将本单与 `delivery/LEDGER.md` 状态更新为 `VERIFYING`；
+   - 在 Workspace 根目录跑通 `python3 scripts/docs/check.py` 与 `python3 scripts/verify/verify_delivery_governance.py`；
+   - 在 `wt-media-cloud` 与 `wt-media-workspace` 当前分支 `feat/compose-aspect-and-covers` 整理干净提交并推送更新现有 Draft PR（**严禁合并至 `main`**）。
+
+---
+
 ## Done When
 
+### Phase 1（已完成）
 - [x] 全系统统一使用 `aspect`（`landscape / portrait / square`），后端 `internal/infra/media/aspect.go` 与前端 `web/src/shared/utils/mediaAspect.js` 为唯一源，代码库中零 `horizontal` 同义词、零 `start_seconds / end_seconds`、零 `output_first_frame`、零 `width / height` 模板冗余字段。
 - [x] `executor/graph/`（6 块积木）与 `executor/templates/ad_pip_ending/` 三层结构落地，`templates.toml` / `templates.toml.tpl` 采用 `render_defaults + templates.<code>.{render,params}` 动态加载，`runner.go` 改为首尾关键帧轻校验。
 - [x] 抖音抓取 `/dyRank` 补齐 `width,height`，内容池/视频库/策略/选素材/片尾池全链路按 `aspect` 联动，Worker 具备渲染前 `aspect_mismatch` 兜底拦截。
 - [x] 成片同步生成并保留原素材封面 + 3 张正片截帧，`output_reference.go` 保护全部候选图，发布封面面板支持一行平铺一键切换。
 - [x] 本地旧数据（视频 `285`、成片 `201–208`、封面 `291–298`、任务 `901–908` 及对应 OSS）清理干净，保留视频 `299` 与片尾池，策略 `1030`、切片 `index.json` 与 `source_contents.aspect` 回填完毕。
-- [x] `wt-media-cloud` 的 `go test ./...`、`npm --prefix web run build`、`npm --prefix web test -- --run` 全部通过，且本地真实跑通 1 条横屏成片全链路验收并记录至 `## Verification`。
+
+### Phase 2（自动验收通过，待人工终审）
+- [x] OSS 6 类正式写入统一升级为 `ID + SHA256` 内容寻址路径并彻底退场 `storage_content_claims`、`If-None-Match: *`、写前 `HEAD`、写后全量 `GET` 回读与调用方二次 `Stat`（保留 `Content-MD5` + 单次 `Stat` 校验并导出 `ErrObjectSizeMismatch`），且代码内无任何代理/网络绕过花活。
+- [x] 垃圾代码彻底清理：`execution_uncertain` / `uncertain_review`（含 DB 列与接口）、「成片批次」Tab 与 `compose-output-materials` 接口、「停止中」状态、`remake_confirmed` 强勾框及 Cloud 内 `web/example/proto/publishing-design/production/` 历史原型均已删除退场。
+- [x] 三层自动命名、任务 5 态×3 阶段 + 批次 6 态推导、`cancelled` 严格终态不可重试、FFmpeg（20%~85%）+ 分片上传（85%~96%）真实实时进度及全员可读脱敏 `logs_json` 合成日志弹窗全部落地。
+- [x] 全站公共组件（`opColumnWidth.js`、`datetime.js`、10 条/页默认分页、CopyIcon、顶部居中 Toast、`Esc` 关闭、`theme="normal"`）统一修齐，四大生产页面 100% 复用 `ResourceDetailPage` 等正式公共组件且无业务特例套娃，成片管理与我的素材统一 4 档「下载状态」。
+- [x] `wt-media-cloud` 全部 Go / Vitest / Example 构建与单测通过，且完成真实合成、OSS 写后行为与 1280/1440 浏览器端到端验收并回填 `## Verification`。
 
 ## Verification
 
@@ -275,3 +421,27 @@ Playwright 在内容池筛选 1404，竖屏 0 条、横屏 1 条。策略 1030 �
 管理员无运营创建权限，使用真实 Web 服务单独挂载 `PublishingCoverPanel.vue`，读取真实发布接口与图片。四张图同排，标注原素材封面、截帧 00:03、01:22、02:15。横版直用可切换 301、302、303，模板模式两个规格可切换至 303。没有已发布模板，未实测模板出图。
 
 原图 300 需要调整尺寸，百度竖版也需要裁切。公网图片 GET 返回 200，但对 `http://127.0.0.1:5173` 和 `http://localhost:5173` 均缺少 `Access-Control-Allow-Origin`，浏览器 fetch 失败。仅在浏览器验证中临时补响应头后裁切 301 成功，测试裁切文件 304、305 已通过 API 清理。未修改公网配置或添加兼容路径。待测试桶允许开发站点跨域读取后，复验原图和竖版裁切。
+
+### Phase 2 · 2026-12-18（上海时间）
+
+Cloud `5f5877df`。Garage 条件写未满足旧方案，按更新后的方案 C 将六类正式对象改为 ID（切片用 stem）与完整 SHA256 组合，存量按数据库原键读取。未更改网络路由或 Nginx。修正旧 Store 接口断言、按实际 FFmpeg 产物计算摘要、把发布裁切测试夹具从 48×64 调整为 414×552。修复批次命名、列表密度及弹层键盘交互后，以 `bash /tmp/cas-gates.sh` 串行重跑 Gate 1–3。以下 `/tmp` 路径均为本机临时验收脚本或数据。
+
+#### Gate 1 与 Gate 2 · PASS
+
+- Cloud `go test ./...` 共 83 个测试包通过。`git diff --check origin/feat/compose-aspect-and-covers` 和 `git diff --check` 通过。
+- `rg 'execution_uncertain|uncertain_review|compose-output-materials|remake_confirmed|storage_content_claims|ContentClaims|SetMatchETagExcept|ErrObjectConflict' cmd internal contracts` 无匹配。历史建表与 146 删表迁移保留表名。
+- `npm --prefix web run build` 用时 9.18 秒，`npm --prefix web test -- --run` 184 文件、1359 项通过，耗时 14.94 秒。`npm --prefix web run test:example` 7 项通过，`npm --prefix web run build:example` 用时 7.14 秒。
+- `rg 'execution_uncertain|uncertain_review|compose-output-materials|remake_confirmed|theme="column"|publishing-design/production' web` 无匹配。保留 `web/example/common/`，生产页面复用 Resource 公共组件。
+
+#### Gate 3 · PASS
+
+- Cloud `WT_MEDIA_CLOUD_HOME=$PWD WT_MEDIA_TEST_LIVE_DB=1 go test ./internal/modules/image/repository -run '^TestLivePublicationCropKeepsDraftFileIDUntilReferenced$' -count=1 -v` 在隔离库执行完整迁移和发布裁切测试，4.56 秒通过。本机开发库已执行旧版 `20261218_146_compose_logs_and_cleanup.sql`，仅补执行 `DROP TABLE IF EXISTS storage_content_claims;`，避免重复删列。Workspace `PYTHONPATH=. python3 /tmp/up146.py` 调用 `run_migrations()` 并重启 Cloud、File Transfer Worker、Compose Worker、Compose Scheduler、Web。两个 HTTP 健康检查及三个后台进程检查通过，`information_schema.tables` 中账本表数量为 0。
+- Cloud `WT_MEDIA_STORAGE_LIVE=1 WT_MEDIA_STORAGE_FIXTURES=/tmp/oss-fixtures146 go test ./internal/infra/storage -run '^TestLivePrimaryStoreImmutableRoundTrip$' -count=1 -v` 在 `wt-media-test` 用时 8.98 秒。原素材、复刻素材分别用不同 ID，另测成片、文件上传、发布裁切、切片，六类存储探针均带完整 64 位摘要。业务路径另有调用方测试，未逐类执行 UI 上传。
+- 44,692 字节图片请求为 `PUT HEAD`，15,250,078 字节视频为 `POST PUT PUT POST HEAD`，分别携带 1、2 次 Content-MD5。上传链路写前 HEAD 0、写后 GET 0、写后 Stat 1。相同 ID 改为 44,693 字节后生成独立键，上传计数结束后另行读取两份内容验证隔离并清理探针。
+- Workspace `export PYTHONPATH=$PWD NODE_PATH=$PWD/../wt-media-cloud/web/node_modules` 后执行 `node /tmp/run146.cjs 3 1440 live`。策略 1030、素材 356，批次 114「三角洲微光合成 20261218-0853」，任务 920 与成片 220 均为「S13赛季顶级模式新增亲密度限制」。08:53:21 领取，08:54:42 轮询成功。3 秒采样在渲染区间观测到 23% 至 85%，上传依次观测到 87%、89%、91%、93%、95%，最终 100%。
+- 第一次尝试的 `logs_json` 共 28 条。`ffmpeg.done` 42,350 ms，`upload.done` 36,142 ms（129,180,486 字节，28.59 Mbps），`upload.stat_verified` 54 ms，`covers.done` 2,024 ms。数据库核对成片 220 及候选封面 342–345 的键均含对应完整 SHA256。原素材封面一张，截帧分别为 3,528、83,559、135,354 ms。
+- `for width in 1440 1280; do for role in 1 2 3; do node /tmp/run146.cjs "$role" "$width" check; done; done`（实跑同宽三角色并行）。1440×900 和 1280×800 下管理员、高级运营、运营每个视口分别检查 18、19、17 个页面状态，共 108 次。覆盖我的素材、策略列表与详情编辑、任务与批次列表及详情、新建、返回栈、日志弹窗与复制、成片详情与再次制作、角色权限和关联速览，抽检内容池、素材库、视频库、发布管理。单标题、灰色返回、Esc、表格与操作列检查通过，六组 console error、4xx/5xx 和布局断言失败均为 0。发布页抽检不涵盖 Phase 1 记录的跨域裁切复验。
+
+#### Gate 4 · 治理检查 PASS
+
+Workspace `python3 scripts/docs/check.py` 通过 13 个索引检查，`python3 scripts/verify/verify_delivery_governance.py` 通过，扫描 33 个脚本，归档写入 0 次。`git diff --check` 通过。执行单与台账同步为 `VERIFYING`。两仓沿用 `feat/compose-aspect-and-covers`，以 `git push origin feat/compose-aspect-and-covers` 更新 Cloud #69 和 Workspace #96，保留 Draft 待人工终审。
