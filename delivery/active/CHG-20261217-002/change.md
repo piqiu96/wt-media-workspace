@@ -484,3 +484,12 @@ Cloud `d85b142f`。按人工走查确认的 9 项体验修复及 1 项策略详�
 - **素材详情抽屉与团队使用口径**：`materials/labels.js` 将团队使用统一为 `N 人 M 成片`（无操作人时为 `M 成片`），列表与详情分别使用轻胶囊/预览胶囊展示；`MaterialDetailDrawer.vue` 升级顶部横向圆角封面信息卡，`MaterialPerformance.vue` 升级 4 项浅灰指标块。
 - **成片轻量预览与云端链接规范**：`ComposeRelatedDetail.vue` 与 `MyOutputsPage.vue` / `ComposeOutputTable.vue` 支持点击成片缩略图或标题直接弹出 `640px` 轻预览框内嵌 `<video>` 即点即播并一键跳转详情；`ComposeOutputDetail.vue` 云端文件名改为可点击打开的新窗口链接，右侧统一为 `CopyIcon` 图标复制按钮。
 - **自动化与浏览器复验**：`npm --prefix web test -- --run` 185 文件 / 1365 项全通过，`npm --prefix web run build`（9.77 秒）、`test:example`（7/7）、`build:example`（7.87 秒）与 `git diff --check` 全通过；`http://127.0.0.1:5173`（`1440×900`）真机截图复验覆盖策略/任务/成片/素材全部 9 项改动与策略参数展示无截断。
+
+### 通用日志组件与独立日志页/独立窗口统一 · 2026-12-19
+
+Cloud `4a52eb89`（PR #69），Desktop `336c811`（Draft PR #25）。将合成任务诊断日志与发布任务实时日志统一到同一套公共日志组件与跨端独立窗口体系：
+
+- **公共日志组件与统一入口**：新增 `shared/ui/resource/ResourceLogViewer.vue` 与 `logEntries.js`（秒级时间戳 `formatLogTime`、`INFO/WARN/ERROR` 徽标与行着色、`全部 / 仅告警与错误` 筛选、进度刷屏折叠、流式自动滚动、复制与回到底部、`#toolbar-left` / `#toolbar-right` / `#summary` 插槽）；新增 `shared/utils/taskLogWindow.js` 统一打开器 `openTaskLog({ kind, id, title })`（Web 新开标签页 `/task-logs/:kind/:id`，Desktop 调通用原生窗命令）；`http.js` 补齐 Desktop 独立子窗口会话 Token 惰性恢复。
+- **合成日志独立页与发布日志对齐**：新增共享全屏宿主页 `modules/tasklogs/TaskLogPage.vue` 与 `composeLogAdapter.js`（单行 5 阶段耗时胶囊悬停看指标、点击按阶段筛选、默认勾选「隐藏进度刷屏」、速率/体积/毫秒级耗时轻度格式化、复制完整 JSON 诊断包、运行中自动轮询滚底），`ComposeTaskDetailContent.vue` 退场旧日志弹窗并同步清理 `uiStandards.test.js` 1 条历史豁免；`TaskLogViewer.vue` 保留原 Tauri 本机轮询逻辑并切到 `ResourceLogViewer.vue`；`prd-03-production.md` 同步更新。
+- **Desktop 通用开窗命令**：新增 `src-tauri/src/commands/task_logs.rs`（校验 `kind` 与正整数 `task_id`、以 `index.desktop.html?task-log={kind}&id={task_id}` 打开并去重聚焦 `900×560` 窗口）与最小权限 `capabilities/task-log.json`，与 `publication_logs.rs` 共用窗口创建/聚焦 helper。
+- **全量验证**：Cloud `vitest` 188 文件 / 1375 项全通过，`vite build`（10.00 秒）与 `vite build:desktop`（10.17 秒）全通过；Desktop `cargo test` 562 项全通过；`http://127.0.0.1:5173/task-logs/compose/921`（`1440×900`）真机复验覆盖默认折叠（8/30 条）、阶段胶囊筛选、取消折叠展开、底部不遮挡 Tooltip、毫秒级耗时及复制提示，0 控制台错误、0 网络异常。
