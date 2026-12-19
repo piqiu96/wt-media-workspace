@@ -37,4 +37,4 @@ Accepted
 
 - **Positive**：消除传输栈碎片化与跨平台耦合，修复 B 站指标 `-412` 封控根因，让百度指标与评论同步/互动脱离脆弱 DOM 并大幅减少窗口争抢；前端改版排查收口至单目录；扩展新平台（如小红书）零改动 Runner。
 - **Negative**：Phase 1 涉及 `wt-media-agent` 内部目录迁移与大量测试导入路径更新；需要为 B 站/百家号评论与创作者接口完成一次受控真实账号探针。
-- **Follow-up**：按 [M-platform-runtime](../../delivery/milestones/M-platform-runtime.md) 分三阶段推进（阶段一底座重构与身份/指标改造 → 阶段二真实平台探针与评论/互动 API 双模落地 → 阶段三按需扩展代理池/本地浏览器/B 站 API 发布/小红书）；合入后同步刷新 `wt-media-agent/AGENT-INDEX.md` 与 `DIRECTORY_MAP.md`。
+- **Follow-up**：已完成阶段一底座重构与身份/指标改造、阶段二真实平台探针与评论/互动 API 双模落地并合入主干退场（见 [ROADMAP](../../delivery/ROADMAP.md)）；后续按需推进小红书联调等扩展，并持续保持 `wt-media-agent/AGENT-INDEX.md` 与 `DIRECTORY_MAP.md` 同步。

@@ -9,19 +9,28 @@
 - **按环境单桶隔离（严禁硬编码桶名）**：每个运行环境配置唯一权威桶及独立 S3 凭据——生产环境使用 `wt-media`（公开域 `https://wt-media.bucket.oss.longyanyue.cn`），开发/测试环境使用独立测试桶 `wt-media-test`（公开域 `https://wt-media-test.bucket.oss.longyanyue.cn`，仅授权测试桶 Key，物理隔离防误删）。业务代码与 SQL 严禁硬编码桶名，统一从 `config/storage/object_storage.toml`（线上为 `config_online/storage/object_storage.toml.tpl`）读取。
 - **对象前缀与读取模型**（两套桶目录结构 100% 一致）：
   - **公开图片前缀**（`Cache-Control: public, max-age=259200`，前端直连 `files_public_base_url`，不经 Cloud 转发）：
-    - 上传图片：`file-ku/files/upload/image/<id>_<rand12>.<ext>`
-    - 成片封面：`file-ku/files/generated/output/<id>_<rand12>.png`
-    - 发布封面：`file-ku/files/generated/publication/<id>/<rand12>.<ext>`
+    - 上传图片：`file-ku/files/upload/image/<id>_<sha256>.<ext>`
+    - 成片封面：`file-ku/files/generated/output/<id>_<sha256>.png`
+    - 发布封面：`file-ku/files/generated/publication/<id>_<sha256>.<ext>`
     - WebP 缩略图：`file-ku/files/thumbnail/<id>_<sha12>.webp`
     - 第三方素材封面缩略图：`media-ku/material-cover/<material_id>_<sha12>.webp`
   - **私有大视频前缀**（Cloud 按需签发 15 分钟 S3 Presigned GET，浏览器 `<video>` / Agent 直连 OSS；Cloud Compose Worker 进程内按 `file_id` / `object_key` 私有直读）：
-    - 源素材视频：`media-ku/material/<material_id>.<ext>`
-    - 合成成片：`media-ku/finalVideo/<output_id>.mp4`（H.264 / AAC / `+faststart`）
-    - 上传视频（视频库广告/片头等）：`file-ku/files/upload/video/<id>_<rand12>.<ext>`
-    - 片尾切片池：`file-ku/video-slices/*`
+    - 源素材视频：`media-ku/material/<material_id>_<sha256>.<ext>`
+    - 合成成片：`media-ku/finalVideo/<output_id>_<sha256>.mp4`（H.264 / AAC / `+faststart`）
+    - 上传视频（视频库广告/片头等）：`file-ku/files/upload/video/<id>_<sha256>.<ext>`
+    - 片尾切片池：`file-ku/video-slices/<name>_<sha256>.mp4`（索引 `file-ku/video-slices/index.json`）
 - **简单 CORS `GET` 约定**：公开域 Nginx 对 `GET` 返回 `access-control-allow-origin: *`、对 `OPTIONS` 返回 `403`；前端 `<canvas>` 裁剪与封面编辑器读取公开图片时必须使用干净的 `fetch(url, { mode: 'cors', credentials: 'omit' })` 或 `<img crossOrigin="anonymous">`（禁止附带自定义 Header）。
 
-## 2. 展示画质隔离、人工同步物理删除与自动退场（GC）
+## 2. 内容寻址写入协议、画质隔离与生命周期退场
+
+- **内容寻址不可变写入协议**（统一覆盖合成成片、原素材准备、文件库/封面/生成图、发布裁切封面、片尾切片与复刻独立素材）：
+  - **路径即内容身份**：全部 6 类正式对象路径统一包含业务 ID 与完整 `SHA256`（`<id>_<sha256>.<ext>`），并将完整 `object_key` 持久化到业务表（下载展示文件名与 `object_key` 解耦）。不同内容数学上不可能撞到同一路径，同内容重试天然幂等——**不依赖存储侧 `If-None-Match` 条件写（适配 Garage v2.3.0 等无条件写存储），也不维护额外路径账本表**；
+  - **极简 3 步上传校验**：本地计算 `SHA256` 生成路径 → 直接发起带整对象/分片 `Content-MD5` 的上传（0 写前 `HEAD`）→ 上传成功后做 **1 次 `Stat` 字节数校验**（0 写后全量 `GET` 回读，调用方不重复 `Stat`）。
+
+```mermaid
+flowchart LR
+    Hash["1. 本地计算 SHA256\n生成 <id>_<sha256>.<ext>"] --> Upload["2. 直接上传 (0 写前 HEAD)\n整对象 / 分片 Content-MD5"] --> Stat["3. 单次 Stat 校验字节数\n(0 写后 GET 回读)"] --> Commit["写入业务表 object_key 提交"]
+```
 
 - **展示 vs 发布铁律**：列表/卡片/选择器展示 `thumbnail_url || public_url`；成片封面输入、模板渲染底图、封面裁剪与平台发布 100% 强制使用高清原图或成片首帧，严禁使用 320px 缩略图。
 - **第三方素材封面**：发现/搜索入库后由后台任务 `MaterialCoverSweep` 异步下载转存 320px WebP 缩略图（~15KB）至 `media-ku/material-cover/`，更新 `materials.cover_thumbnail_key`；不提前转存高清原图。
@@ -31,7 +40,7 @@
   - **永不自动清理红线**：图片库、视频库、全部 `origin_type = "upload"` 人工上传文件、封面模板、片尾切片仅在人工删除且无引用时释放。
   - **未采用发现素材（默认 30 天）**：非人工上传、超过阈值未被合成选用且无在途任务 → 清理 OSS 源视频与封面缩略图并标记已回收。
   - **已发布/归档合成成片与对应发现源视频（默认 90 天）**：发布终态/归档超过阈值且无在途发布/复刻任务 → 删除 OSS 大视频，保留 DB 记录、指标快照与封面缩略图。
-  - **系统生成发布封面原图（默认 90 天）**：仅 `publication_*` / `output_*` 类型且终态超阈值、无草稿/模板引用 → 回收原图，保留缩略图。
+  - **系统生成发布封面原图（已引用默认 90 天 / 无引用默认 7 天）**：仅 `publication_*` / `output_*` 类型；终态超 90 天且无草稿/模板引用时回收原图、保留缩略图；无任何业务引用的弃单 `publication_crop` / `publication_template` 超过 7 天直接物理清理 OSS 对象与 DB 记录。
 
 ## 3. 双端本地硬盘 CAS 缓存（不占内存）
 
