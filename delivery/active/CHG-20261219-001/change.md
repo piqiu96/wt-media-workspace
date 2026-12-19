@@ -1,7 +1,7 @@
 ---
 id: CHG-20261219-001
 parent: none
-status: IMPLEMENTING
+status: VERIFYING
 depends_on: []
 affected_repos: ["wt-media-cloud", "wt-media-workspace"]
 risk: M
@@ -67,10 +67,10 @@ verify_scenarios: ["fast", "repo"]
 
 ### 3. 按序执行任务（Contract → Provider → Consumer）
 
-- [ ] **Task 1（`wt-media-cloud` 契约更新）**：
+- [x] **Task 1（`wt-media-cloud` 契约更新）**：
   - 更新 `contracts/cloud-api/v1/` 对应 OpenAPI 契约（含 `publication` 与 `files`）：为发布内容新增 `CoverCrop` 与 `cover_crop / portrait_cover_crop / space_cover_crop`，彻底移除 `POST /api/v1/files/publication-cover-crop`；如有契约生成产物同步更新。
 
-- [ ] **Task 2（`wt-media-cloud` 配置上限、裁切物化内核与清理）**：
+- [x] **Task 2（`wt-media-cloud` 配置上限、裁切物化内核与清理）**：
   - `internal/config/config.go`：`PublicationBatchConfig.WithDefaults()` 将 `MaxCandidates` 默认值从 `1000` 改为 `50`（并同步核查 `config/` 与 `config_online/` 配置模板）；
   - `internal/modules/files/handler.go` & `internal/modules/files/service/publication_cover.go`：彻底删除 `POST /api/v1/files/publication-cover-crop` 路由、Handler 与 `SavePublicationCrop` 方法（**明确保留 `SavePublicationArtwork` 与 `ReplacedCoverSweep` 给模板合成使用**）；
   - `internal/modules/files/service/` 新增 `MaterializePublicationCrop(ctx, actor, sourceFile, slot, crop)` 与按源图分组的批量物化能力：
@@ -80,7 +80,7 @@ verify_scenarios: ["fast", "repo"]
   - `internal/modules/files/service/retention.go`（及相关扫尾任务）：补充无任何业务引用的 `publication_crop` 与 `publication_template` 超过 **7 天**自动物理清理（删 OSS 对象与 DB 记录）；
   - 验证：`go test ./internal/config/... ./internal/modules/files/...`
 
-- [ ] **Task 3（`wt-media-cloud` 发布任务 & 批次提交接入）**：
+- [x] **Task 3（`wt-media-cloud` 发布任务 & 批次提交接入）**：
   - `internal/modules/publish/model/task.go`、`service/cover.go`、`service/service.go`、`service/batch.go`：
     - 校验同一槽位 `*_crop` 与 `*_render` 互斥；
     - `ValidateBatch`（仅校验，**0 写 OSS**）：校验 `source_file_id` 权限/可用性、`{x, y}` 合法性及按源图元数据宽高算出的裁切后像素是否满足平台下限；
@@ -90,7 +90,7 @@ verify_scenarios: ["fast", "repo"]
       - 严格遵循「事务外前置纯校验 → 事务外 4 并发内网物化 → 回填正式 `*_file_id` → MySQL 短事务落库与软/硬占用」三步；
   - 验证：`go test ./internal/modules/publish/... ./internal/modules/image/...`
 
-- [ ] **Task 4（`wt-media-cloud/web` 前端封面编辑与 Web `localStorage` 草稿）**：
+- [x] **Task 4（`wt-media-cloud/web` 前端封面编辑与 Web `localStorage` 草稿）**：
   - 删除 `web/src/shared/api/files.js` 中的 `savePublicationCrop` 及其旧单测；
   - 删除 `web/src/modules/publication/coverCrop.js` 中的 `encodeCoverCrop`，仅保留纯坐标/预览计算函数（与后端 `{ x, y }` 规则一致）；
   - 更新发布任务/批次封面编辑与批量配封面组件：
@@ -101,7 +101,7 @@ verify_scenarios: ["fast", "repo"]
   - 更新 `web/src/shared/api/publicationDraft.js`：Web 端改用 `localStorage` 按 `wt_pub_draft:${user}:${draftType}` 存取纯 JSON（含 `revision / saved_at / schema_version / payload`），`resetPublicationDraftSession` 清理当前用户草稿，遇隐私模式或 `QuotaExceededError` 自动降级回内存 `Map`；
   - 验证：`npm --prefix web test && npm --prefix web run build`
 
-- [ ] **Task 5（全量验证、残留核查与收口）**：
+- [x] **Task 5（全量验证、残留核查与收口）**：
   - 全仓检索确认零 `publication-cover-crop`、`savePublicationCrop`、`encodeCoverCrop` 残留；
   - 运行全量后端与前端测试：`go test ./...`、`npm --prefix web test`、`npm --prefix web run build`；
   - 如本地开发库或 `wt-media-test` 存在旧测试数据阻碍验证，直接清理并在验收记录中注明；
@@ -111,14 +111,21 @@ verify_scenarios: ["fast", "repo"]
 
 ## Done When
 
-- [ ] `wt-media-cloud/contracts/cloud-api/v1/` 已新增 `CoverCrop` 并移除 `/files/publication-cover-crop`。
-- [ ] 批次默认上限 `max_candidates` 已收紧为 `50`。
-- [ ] 直接用图（成片候选 + 图片库）编辑期 0 上传，保存任务/批次时后端 4 并发内网物化（未变跳过、原比例直通复用、同源图单次读取），`ValidateBatch` 0 写 OSS。
-- [ ] 模板合成保留 T2（点生成即落盘 + 同槽位覆盖删旧图），切回默认图时清空 `*_render`，无引用 `publication_crop` / `publication_template` 具备 7 天短周期物理清理。
-- [ ] Web 端续编草稿改用 `localStorage` 存纯 JSON（含异常降级 `Map`），无 IndexedDB 或本地图片缓存。
-- [ ] 全仓零 `publication-cover-crop` / `savePublicationCrop` / `encodeCoverCrop` 残留；`go test ./...`、`npm --prefix web test`、`npm --prefix web run build` 全部通过。
+- [x] `wt-media-cloud/contracts/cloud-api/v1/` 已新增 `CoverCrop` 并移除 `/files/publication-cover-crop`。
+- [x] 批次默认上限 `max_candidates` 已收紧为 `50`。
+- [x] 直接用图（成片候选 + 图片库）编辑期 0 上传，保存任务/批次时后端 4 并发内网物化（未变跳过、原比例直通复用、同源图单次读取），`ValidateBatch` 0 写 OSS。
+- [x] 模板合成保留 T2（点生成即落盘 + 同槽位覆盖删旧图），切回默认图时清空 `*_render`，无引用 `publication_crop` / `publication_template` 具备 7 天短周期物理清理。
+- [x] Web 端续编草稿改用 `localStorage` 存纯 JSON（含异常降级 `Map`），无 IndexedDB 或本地图片缓存。
+- [x] 全仓零 `publication-cover-crop` / `savePublicationCrop` / `encodeCoverCrop` 残留；`go test ./...`、`npm --prefix web test`、`npm --prefix web run build` 全部通过。
 
 ## Verification
 
 - **执行期补充约束**：无
-- **实测验证结果**：待填写
+- **实测验证结果**（2026-12-20，Cloud `b6b36762`，除无匹配检索外，以下命令最终退出码均为 `0`）
+  - `go test ./internal/config/... ./internal/modules/files/... ./internal/modules/publish/... ./internal/modules/image/...` 覆盖裁切参数、比例直通、同源读取、缩放、幂等、编辑复用、批次只校验不写入和引用保护。
+  - `go test ./...` 全仓通过。`go vet ./internal/modules/files/... ./internal/modules/publish/...` 通过。
+  - `WT_MEDIA_CLOUD_HOME="$PWD" WT_MEDIA_TEST_LIVE_DB=1 go test -count=1 ./internal/modules/files/service ./internal/modules/image/repository -run '^TestLivePublication' -v` 使用临时 MySQL 库与内存对象存储，3 项通过。验证模板替换与引用、历史缩略图保留，以及新裁切图跳过、超过 7 天无引用时清除原图、缩略图和数据库记录。
+  - `npm --prefix web test` 通过 188 个文件共 1380 项测试。`npm --prefix web run build` 成功，Vite 提示主包超过 500 kB。
+  - 在 `web/` 使用隔离 Vite、Chrome 和模拟 API 运行 `node src/modules/publication/publicationCover.browser.mjs`、`node scripts/test-publication-batch-browser.mjs`、`node scripts/test-publication-visual-browser.mjs`。覆盖双平台选图、二次微调、模板生成、批次保存回显、任务刷新续编及窄屏操作。任务页 191 项检查、42 次审计，页面错误与非预期写入均为 0。
+  - Cloud `git diff --cached --check` 通过。另在 Cloud 执行 `rg 'publication-cover-crop|savePublicationCrop|encodeCoverCrop|SavePublicationCrop'`，无匹配（此检索退出码为 `1`）。
+- **验证边界**：未连接真实 OSS、Agent 或外部发布平台，未清理既有开发库或测试桶数据。待独立审查，未合并。
