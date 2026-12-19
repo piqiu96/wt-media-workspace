@@ -205,9 +205,11 @@ sequenceDiagram
 ### 3.3 批量内容准备、AI 文案、封面渲染与文件删除保护
 
 - **静默默认值与主表直显**：Cloud `GET /api/v1/publication/platform-rules` 下发各平台开放状态（V1 开放 `baidu / bilibili`，前端筛选与表单统一消费此配置）、字段限制、封面规格及默认项。前后端画幅方向字段与枚举统一复用 `aspect`（`landscape / portrait / square`，无 `horizontal` 同义词）。配对阶段通过 `reconcileAllocation` 保留相同配对已编文案与封面，并支持在线视频预览；选定成片后，封面面板直接消费成片 `cover_candidates`（原素材封面 + 3 张正片自动截帧）平铺一行供一键切换主图或模板底图；内容配置复用 `/publication/generate` 与 `/cover/render` SSE 流式接口，主表顶部 3 个轻量批量动作直写表格行内（默认仅补空白），审阅后点「一键全部确认」。
-- **服务端封面渲染与体积压缩边界**：
-  - `POST /cover/render` 在 Cloud `image` 模块内以 Go 图像 + OpenType + 内置 Noto CJK 字体渲染，输出按 `render_input_hash` 与任务绑定；不依赖运营电脑字体，不以预览样例冒充正式成品；
-  - **图片体积超限处理**：封面图片（含模板合成成品）超过平台 5 MiB 限制时，服务端支持在保持原尺寸比例前提下按质量阶梯渐进压缩至阈值内；
+- **服务端封面裁切物化、模板渲染与体积压缩边界**：
+  - **直接用图（成片候选 + 图片库）参数化裁切**：编辑期与本机续编草稿（Desktop SQLite / Web `localStorage`，纯 JSON，无 IndexedDB 或本地图片缓存）仅记录极简坐标 `CoverCrop { source_file_id, x, y }`（`0..1`，居中 `0.5, 0.5`，与模板底图裁切共用同一坐标模型），编辑期 0 上传（已移除 `POST /api/v1/files/publication-cover-crop`）；单批默认上限收紧至 **50 条**（`max_candidates = 50`）。正式保存任务/批次时采用「事务外前置纯校验 → 事务外 4 并发内网物化（未变跳过、原比例直通复用、同源图单次读取）→ MySQL 短事务落库」；`ValidateBatch` 仅校验源图权限与裁切后最小像素，0 写 OSS；
+  - **模板合成（T2）**：`POST /cover/render` 在 Cloud `image` 模块内以 Go 图像 + OpenType + 内置 Noto CJK 字体按底图 `{ x, y }` 裁切并渲染，点击「生成封面」即落 OSS 并按 `render_input_hash` 绑定（同槽位覆盖自动删除旧图），切回默认图时清空 `*_render`；不依赖运营电脑字体，不以预览样例冒充正式成品；
+  - **无引用封面短周期清理**：未被引用的 `publication_crop` 与 `publication_template` 超过 **7 天**自动物理清理（OSS 对象 + DB 记录）；
+  - **图片体积超限处理**：封面图片（含直接裁切与模板合成成品）超过平台 5 MiB 限制时，服务端支持在保持原尺寸比例前提下按质量阶梯渐进压缩至阈值内；
   - **视频体积控制边界**：发布阶段不做临时二次转码（耗时长且损画质），统一在「素材生产 / 合成策略」侧由 FFmpeg 控码率（**并特别保护广告引导插入片段画质，禁止低质过度压缩**）；图片库/视频库的通用媒体工具箱留待后续「运营工具」专题单独规划。
 - **文件防删除保护（悲观行锁 `SELECT ... FOR UPDATE`）**：
   - `operations_files` 扩展 `metadata_json` 与 `deleted_at`；删除图片/文件前先在事务中对 `operations_files` 目标主键加**悲观行锁**（让同一毫秒内试图“删除该文件”与“发布引用该文件”的两个并发请求排队串行），再依次检查 `image_asset`、`cover_template`、`publication_batch_reservation`、`publication_task`、`work` 引用，存在任一引用即拒绝删除。
