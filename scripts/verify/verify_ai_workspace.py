@@ -16,7 +16,7 @@ from scripts.lib.worktrees import main_workspace
 
 EXECUTION_ROOT = ROOT.parent
 ENTRY_FILES = ("AGENTS.md", "CLAUDE.md", "AGENT-INDEX.md")
-RUNNING_REPO_ENTRY_FILES = ("AGENT-INDEX.md", "AGENTS.md", "CLAUDE.md", "DIRECTORY_MAP.md")
+RUNNING_REPO_ENTRY_FILES = ("AGENT-INDEX.md", "AGENTS.md", "CLAUDE.md")
 ENTRY_PAGES = ("AGENTS.md", "CLAUDE.md")
 WORKSPACE_REPOSITORY = "workspace"
 CONTEXT_RELATIVE = Path(".ai") / "CURRENT_CONTEXT.md"
@@ -233,11 +233,7 @@ def check_entry_navigation(repository_paths: dict[str, str]) -> list[str]:
     for name, repo in sorted(locations.items()):
         if not repo.is_dir():
             continue
-        references = (
-            ("AGENT-INDEX.md",)
-            if name == "workspace"
-            else ("AGENT-INDEX.md", "DIRECTORY_MAP.md")
-        )
+        references = ("AGENT-INDEX.md",)
         for filename in ENTRY_PAGES:
             source = repo / filename
             if not source.is_file() or source.stat().st_size == 0:

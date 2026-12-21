@@ -18,7 +18,7 @@
 ## 2. 核心红线
 
 - Workspace 不存放运行时业务代码，也不成为任何运行仓的编译或运行时依赖。
-- 运行仓内部目录与本仓编码规则由各仓自身的 `AGENT-INDEX.md` / `DIRECTORY_MAP.md` 维护，Workspace 不重复抄写。
+- 运行仓内部目录、验证入口与本仓编码规则统一由各仓自身的 `AGENT-INDEX.md` 维护，Workspace 不重复抄写。
 - 用户讨论、脑爆草稿与假设不自动成为实施授权；实施以明确指令及已确认的 `change.md` / `.ai/WORK_STATE.md` 为准。
 - `skills/` 为唯一 Skill 源目录，各仓 `.claude/skills` 与 `.codex/skills` 生成副本禁止手改。
 
@@ -51,7 +51,7 @@
 
 - **L0 快路径（单仓小 Bug / 文案样式 / 局部重构）**：直接进入目标运行仓读取相关代码与测试（或按 `.ai/WORK_STATE.md` 交接单执行），**禁止加载** `ROADMAP`、`Milestone`、`LEDGER` 或无关 PRD。
 - **L1 / L2 CHG 任务**：先读 `delivery/active/<CHG>/change.md`，仅顺着工单列出的精确基线链接按需读取对应 `product`、`engineering`、`contracts` 与前端/编码规范卡。
-- **进入运行仓**：先读该仓 `AGENT-INDEX.md`，定位不明再读 `DIRECTORY_MAP.md`，随后聚焦目标模块代码与测试。
+- **进入运行仓**：先读该仓根目录的 `AGENT-INDEX.md`（含架构约束、模块目录与验证入口），随后聚焦目标模块代码与测试。
 
 ### 默认不加载
 
@@ -66,8 +66,8 @@
 
 全生命周期由 8 个通用 `flow-*` 与 2 个专属 `wt-*` Skills 串联：
 
-1. **探索与设计（`flow-design`）**：脑爆拷问消歧义 + 15 分钟技术探针 + 产品信息项/原型锚定（0$\rightarrow$1 用 `proto/`，上线即退役；常规迭代指定现成 `.vue` 样板页）。
-2. **拆单与交接（`flow-plan`）**：L1/L2 落盘单文件 `delivery/active/<CHG>/change.md`（执行端输入 `执行 <CHG-ID>`）；L0 或走查返工覆写 `.ai/WORK_STATE.md`（执行端输入 `按 .ai/WORK_STATE.md 执行`）。
-3. **编码与排错（`flow-execute` / `flow-debug`）**：默认在主仓任务分支推进（仅双开并行才按需创建后台纯编码 Worktree）；跨仓严格遵循 `Contract -> Provider -> Consumer` 与 TDD 循环；编码中途临时确认项仅记入当前施工单，冻结上游多文档修改。
-4. **走查与审查（`flow-walkthrough` $\rightarrow$ `flow-review`）**：先完成真实页面走查与 `Cloud + Mock Agent` Playwright E2E，再开启**干净新会话/只读 Subagent** 执行独立 Diff Review；修复问题须重跑受影响测试。
-5. **收口与发版（`flow-govern` / `flow-release`）**：合入 `main` 后执行 `flow-govern` 按 10 秒法则提纯回写并销毁施工单（Milestone 完结同步退场）；打包上线独立走 `flow-release`（组件不可变 Tag + `releases/manifests/*.yaml` + `--verify` 资产校验）。
+1. **探索与设计（`flow-design`）**：15 分钟 `/tmp` 抛弃式探针 + 脑爆拷问 + 三段式拍板 + 视觉标杆锚定（单页视觉中间结论放施工单/临时 `ui-notes.md`，不进 PRD；0$\rightarrow$1 原型上线即退役）。
+2. **拆单与交接（`flow-plan`）**：推翻旧规则先清旧 `docs/` 冲突话；L1/L2 落盘自包含单文件 `delivery/active/<CHG>/change.md`（锁文件白名单、兼容策略、`DELETE LIST` 与复杂实现骨架），L0 用 `.ai/WORK_STATE.md`（打磨期 `DRAFT`，定稿切 `READY`）。
+3. **编码与排错（`flow-execute` / `flow-debug`）**：默认主仓分支推进，按 `Contract -> Provider -> Consumer` 与 4 档分级验证实施（免全量 TDD、禁写 Mock 假单测、2 次熔断）；编码角色全程严禁改写 `docs/` 长期文档，客观变化记底部 `doc-delta`。
+4. **实跑与审查（`flow-walkthrough` $\rightarrow$ `flow-review`）**：先完成前端自查截图/真实交互及后端主链路与阶段日志实跑，再开**干净新会话/只读 Subagent** 执行独立剪刀手审查（专查 `docs/` 越权、过度防御/擅自兼容与 `DELETE LIST` 归零）。
+5. **收口与发版（`flow-govern` / `flow-release`）**：合入 `main` 后执行 `flow-govern`，先报三桶分拣清单等用户点头再按需回写核心硬规则并销毁施工单；打包上线独立走 `flow-release`。

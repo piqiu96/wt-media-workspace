@@ -126,7 +126,7 @@ class WorkspaceConfigTests(unittest.TestCase):
         self.assertIn("cloud", repositories)
         self.assertIn("workspace", repositories)
         self.assertIn("root", distributions)
-        self.assertEqual(self.module.read_sequence(config, "tools"), ["codex", "claude"])
+        self.assertEqual(self.module.read_sequence(config, "tools"), ["codex", "claude", "agents"])
 
 
 if __name__ == "__main__":

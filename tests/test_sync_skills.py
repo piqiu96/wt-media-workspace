@@ -56,8 +56,9 @@ class SyncSkillsTests(unittest.TestCase):
         self.assertEqual(targets["root"].kind, "distribution")
         self.assertEqual(targets["cloud"].kind, "repository")
         self.assertEqual(targets["workspace"].skills, ("*",))
+        self.assertIn("flow-execute", targets["cloud"].skills)
         self.assertIn("flow-debug", targets["cloud"].skills)
-        self.assertEqual(self.module.TOOLS, ("codex", "claude"))
+        self.assertEqual(self.module.TOOLS, ("codex", "claude", "agents"))
 
     def test_declared_path_is_anchored_to_the_execution_root(self) -> None:
         root = Path("/tmp/wt-media")

@@ -1,71 +1,73 @@
 ---
 name: flow-plan
-description: 将已澄清的中大型产品特性、跨仓变更或技术架构改造拆解为薄 Milestone 与单文件可执行 CHG 工单（change.md），或为轻量改动生成 .ai/WORK_STATE.md 交接单。不用于直接实施运行时代码。
+description: 将已拍板的产品特性、跨仓变更或架构改造拆解为薄 Milestone 与单文件可执行工单（change.md 或 .ai/WORK_STATE.md），锁死文件白名单、兼容策略、删除清单与复杂实现骨架。不直接写业务代码。
 ---
 
 # 工程方案与交接工单规划（Flow Plan）
 
-负责把确认后的产品/技术目标转化为高信噪比、零歧义的执行工单（供 Codex 等执行端一句话接单执行）。**本 Skill 只做设计与拆单，不直接修改运行时业务代码。**
+负责把用户已确认的目标转化为零歧义、低返工的执行工单。**本 Skill 仅做拆单与边界锁定，不直接修改运行时业务代码。**
 
 ---
 
-## 1. 先做入口分级（严禁小事大办）
+## 1. 入口分级（严禁小事大办）
 
 | 任务特征 | 分流级别 | 规划动作 |
 | :--- | :--- | :--- |
-| 单仓局部小改、文案/样式微调、明确小优化（不改契约与业务状态） | **L0 快路径** | **禁止创建 Milestone 或 CHG**！直接把修改目标、涉及文件、参考样板与验证命令覆写至 `.ai/WORK_STATE.md`，提示用户在执行端运行 `按 .ai/WORK_STATE.md 执行`。 |
-| 单一业务闭环增强、跨仓字段调整（业务模型已清晰） | **L1 常规 CHG** | 跳过新建 Milestone，直接生成 1 个单文件 `delivery/active/<CHG>/change.md`。 |
-| 0$\rightarrow$1 新模块、复杂跨端协同，或分步技术架构大重构 | **L2 阶段工程** | 在 `delivery/milestones/` 创建或更新 1 个薄 `M-*.md`（声明关联基线索引 + 切片顺序），并为当前首个可执行切片生成单文件 `change.md`。 |
+| 单仓局部小改、文案/样式微调、明确小优化（不改契约与业务状态） | **L0 快路径** | **禁止建 Milestone 或 CHG**！直接写入 `.ai/WORK_STATE.md`（打磨期 `status: DRAFT`，定稿后改 `status: READY`），提示执行端「按单执行」。 |
+| 已有模块增强、跨仓字段调整、明确删除旧兼容 | **L1 常规 CHG** | 若推翻旧业务规则，**先清旧 `docs/` 冲突条款**；随后生成单文件 `delivery/active/<CHG>/change.md`（`status: IMPLEMENTING`），同步 `delivery/LEDGER.md`。 |
+| 0$\rightarrow$1 新模块、复杂跨端协同或底层大重构 | **L2 阶段工程** | 在 `delivery/milestones/` 创建或更新薄 `M-*.md`，并为当前首个可执行切片生成单文件 `change.md`。 |
 
 ---
 
-## 2. 架构边界与跨仓契约预检（内嵌必检项）
+## 2. 落单前 4 项必检（把防过度防御前移到写码之前）
 
-在落盘 `change.md` 前，必须核实以下工程约束并写明在工单中：
-
-1. **职责红线检查**（对照 `docs/engineering/architecture/arch-system.md`）：
-   - Cloud 保持唯一业务事实中心；Agent 仅负责运营本机与外部平台执行；Desktop 仅作 Tauri 系统壳与 Sidecar 管控，不复制业务规则；运行仓不依赖 Workspace。
-   - 若涉及重大架构路线变更或新基础设施引入，须先在 `docs/decisions/` 创建 ADR 并获用户确认。
-2. **契约与数据库字段锁定**（防执行端盲猜缺斤少两）：
-   - 跨仓改动必须遵循 **`Contract 确认 -> Provider（提供方）实现与单测 -> Consumer（消费方）生成/对接`** 顺序（查 `docs/contracts/contract-map.md` 与 `config/contract-map.yaml`）。
-   - 凡涉及表结构或 API 变更，必须在专题 `docs/engineering/specs/` 或本次 `change.md` 中明确列出**物理表名、字段名/类型、迁移兼容要求与请求响应字段**。
-3. **视觉样板锚定**：涉及前端 UI 修改时，必须在 `change.md` 指明对齐的现成 `.vue` 标杆页面路径（或 `example/proto/` 原型入口）及适用的 `docs/standards/frontend/` 规范卡。
+1. **架构与项目红线预检**：对照 `docs/engineering/architecture/arch-system.md` 与 `docs/standards/project-redlines.md` 核对仓库职责；涉及重大架构路线变更须先在 `docs/decisions/` 落 ADR。
+2. **契约与兼容策略二选一**：查 `docs/contracts/contract-map.md` 与 `config/contract-map.yaml`，按 `Contract -> Provider -> Consumer` 排序。每张工单必须在 **`兼容策略`** 栏显式二选一（严禁留空让执行端瞎猜）：
+   - `无兼容`（直接替换/清零，按 `DELETE LIST` 彻底删净）；
+   - `受控兼容`（必须写明兼容哪个真实存量数据/旧客户端版本 + 退场删除条件）。
+3. **按复杂度锁定「实现骨架」**：
+   - **80% 普通任务**：不写代码骨架，直接指定对齐的现有标杆页（见 `docs/standards/frontend/` 与 `docs/standards/frontend/README.md`）开干；
+   - **20% 复杂实现（跨仓 / 改表 / 新状态机 / 核心重构）**：若当前会话可读运行仓源码，直接在 `change.md` 写明 **5~10 行实现骨架**（复用入口、调用链、禁止新建的抽象）；若读不到源码，首项 Task 标为「只读摸底输出 10 行骨架待拍板后再改码」。
+4. **视觉中间结论归位与施工单自包含**：
+   - 单页布局/文案调整仅写入本工单或同目录临时 `ui-notes.md`，**严禁写入 PRD**；
+   - **施工单自包含原则**：将本次真正用到的 3~5 条核心业务规则、接口字段与实现骨架直接写进工单，**严禁只甩长篇 PRD 链接让孤立运行仓自己去翻**（保障单开子仓即可零依赖执行）。
 
 ---
 
-## 3. 单文件 `change.md` 标准模板（兼做跨模型执行 Prompt）
-
-**严禁额外创建独立的 `plan.md` 或 `checkpoint.md`**，将单个 CHG 控制在单次上下文可完整交付的垂直切片内（建议 `<50` 行）：
+## 3. 单文件 `change.md` 标准模板（建议 `<60` 行，不另建 `plan.md`）
 
 ```markdown
 ---
 id: CHG-YYYYMMDD-NNN
-parent: delivery/milestones/M-xxx.md#锚点（独立单次变更填 none）
-status: PLANNED
+parent: delivery/milestones/M-xxx.md#锚点（独立变更填 none）
+status: IMPLEMENTING
 depends_on: []
-affected_repos: [wt-media-cloud]
+affected_repos: [<repo-1>]
 risk: L | M | H
 ---
 
 # CHG-YYYYMMDD-NNN：<简明标题>
 
-## 1. 目标与边界
-- **交付结果**：一句话说明可验证的用户可见结果或技术目标。
-- **明确不改**：列出严禁顺手触碰的相邻模块或未授权范围（防 Scope Drift）。
-- **关联基线**：仅列精确文档与章节链接（`docs/product/<module>.md`、`docs/engineering/<spec>.md`、`docs/contracts/<file>.md`）。
+## 1. 目标与硬边界
+- **交付结果**：一句话说明真实可实跑验收的结果。
+- **文件白名单**：明确允许改动的具体文件/目录（越界须停下请示）。
+- **明确不改**：严禁顺手触碰的相邻模块或无关代码。
+- **兼容策略**：`无兼容` / `受控兼容（对象：...；退场条件：...）`
+- **DELETE LIST（砍旧逻辑/兼容必填，无则填无）**：列出须删净的旧测试、旧分支、旧开关与 `grep` 归零关键词。
+- **关联基线**：仅列精确文档与章节链接（不抄全文）。
 
-## 2. 数据/接口字段与实现红线
-- **表与接口字段**：（明确列新增/修改的物理字段与枚举值；纯前端任务填“无”）
-- **UI 参考样板**：（指定对齐的现成 `.vue` 路径及复用的 `shared/ui` 组件）
-- **避坑注意事项**：（3～5 条硬约束，如错误码透传、幂等键、并发互斥）
+## 2. 接口字段、标杆与实现骨架
+- **表与接口字段**：新增/修改的物理字段与枚举（无则填无）。
+- **UI 参考标杆**：对齐的现成标杆页路径及公共壳组件（纯后端填无）。
+- **实现骨架（仅复杂实现填 5~10 行，普通任务填无）**：复用入口、核心调用链与禁止新建的抽象。
 
-## 3. 按序执行任务（Contract → Provider → Consumer）
-- [ ] Task 1 (`<repo>`)：具体修改文件与目标，验证命令 `<cmd>`
-- [ ] Task 2 (`<repo>`)：具体修改文件与目标，验证命令 `<cmd>`
+## 3. 按序执行任务（Contract -> Provider -> Consumer）
+- [ ] Task 1 (`<repo>`)：具体修改目标，实跑/验证命令 `<cmd>`
+- [ ] Task 2 (`<repo>`)：具体修改目标，实跑/验证命令 `<cmd>`
 
-## 4. 执行期补充与验收记录（由执行端回填）
-- **执行期补充约束**：无
-- **实测验证结果**：待填写
+## 4. 执行回执与 doc-delta（由执行端客观回填，严禁修改 docs/）
+- **改动与实跑证据**：待填写（文件清单 + 真实命令与退出码）
+- **doc-delta（仅记录触及核心规则/表结构的变化，无则填无）**：无
 ```
 
-落盘后同步更新 `delivery/LEDGER.md` 索引行，停止并提示用户在执行端输入：`执行 <CHG-ID>`。
+落盘后同步更新 `delivery/LEDGER.md`，停止并提示执行端输入：`执行 <CHG-ID>`（L0 提示：`按单执行`）。

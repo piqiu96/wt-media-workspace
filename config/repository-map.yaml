@@ -7,6 +7,7 @@ schema_version: 1
 tools:
   - codex
   - claude
+  - agents
 
 repositories:
   workspace:
@@ -16,17 +17,20 @@ repositories:
   cloud:
     path: ../wt-media-cloud
     skills:
+      - flow-execute
       - flow-debug
       - flow-review
       - wt-cloud-slice-video
   agent:
     path: ../wt-media-agent
     skills:
+      - flow-execute
       - flow-debug
       - flow-review
   desktop:
     path: ../wt-media-desktop
     skills:
+      - flow-execute
       - flow-debug
       - flow-review
 

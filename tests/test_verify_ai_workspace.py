@@ -39,15 +39,11 @@ class VerifyAIWorkspaceTests(unittest.TestCase):
             self.repos[name] = repo
             for entry in ("AGENTS.md", "CLAUDE.md"):
                 (repo / entry).write_text(
-                    f"# {name} entry\n\n本仓规则见 AGENT-INDEX.md；目录见 DIRECTORY_MAP.md。\n",
+                    f"# {name} entry\n\n本仓规则与目录见 AGENT-INDEX.md。\n",
                     encoding="utf-8",
                 )
             (repo / "AGENT-INDEX.md").write_text(
                 f"# {name} rules\n\n## 本仓职责\n\n按任务判断。\n",
-                encoding="utf-8",
-            )
-            (repo / "DIRECTORY_MAP.md").write_text(
-                f"# {name} map\n\n## 目录\n\n- `src/`\n",
                 encoding="utf-8",
             )
 
@@ -128,14 +124,9 @@ class VerifyAIWorkspaceTests(unittest.TestCase):
         self.assertIn("missing agent entry file: wt-media-workspace/CLAUDE.md", errors)
         self.assertIn("agent: empty agent entry file: AGENTS.md", errors)
 
-    def test_entry_must_reference_local_index_and_map(self) -> None:
+    def test_entry_must_reference_local_index(self) -> None:
         (self.repos["cloud"] / "CLAUDE.md").write_text(
-            "# Cloud entry\n\nOnly AGENT-INDEX.md is named.\n", encoding="utf-8"
-        )
-        self.assertIn("cloud: CLAUDE.md does not reference DIRECTORY_MAP.md", self.errors())
-
-        (self.repos["cloud"] / "CLAUDE.md").write_text(
-            "# Cloud entry\n\nOnly DIRECTORY_MAP.md is named.\n", encoding="utf-8"
+            "# Cloud entry\n\nNo index link here.\n", encoding="utf-8"
         )
         self.assertIn("cloud: CLAUDE.md does not reference AGENT-INDEX.md", self.errors())
 
