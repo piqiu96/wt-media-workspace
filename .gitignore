@@ -3,6 +3,7 @@
 .ai/WORK_STATE.md
 .worktrees/
 .wt/
+chglog/
 
 *.log
 .DS_Store
