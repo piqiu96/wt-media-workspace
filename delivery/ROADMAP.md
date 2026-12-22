@@ -17,7 +17,7 @@
 
 活跃交付项见 [`delivery/LEDGER.md`](LEDGER.md)，阶段看板见 [`delivery/milestones/`](milestones/README.md)（阶段签收完结后即退场）：
 
-- 当前无在途 L1 CHG 或 L2 Milestone，待按后续待办方向池立项推进。
+- **进行中（L2 Milestone）**：[`M-works-interaction-v1`](milestones/M-works-interaction-v1.md)（作品管理 + 互动任务第 1 批：旧原型清退 + 全 R1 并发执行内核重写 + 评论/模板组/账号弹窗/作品稀疏 3 档全链路升级，含 `CHG-20261223-001 ~ 007`，其中 `002~007` 统一发版）。
 
 *(原 `M-platform-runtime`、`M-oss-storage` 及内容生产全链路重构 / 发布封面参数化裁切相关 CHG 已全部完成收口与脚手架退场。)*
 
@@ -25,6 +25,7 @@
 
 ## 3. 后续延后项与运维待办（Backlog）
 
+- **TODO（发布链路接入统一执行引擎）**：`M-works-interaction-v1` 已让互动、评论同步、作品指标统一走 Agent `platforms/core` 的 `ExecutionEngine`；发布链路（B 站 `publisher.py` 按参数选直连 / 页面发布、百度页面发布）暂未接入，下一批迁移为「runner 只调度 + 引擎选模式 + 平台原子动作」，代码中已留 `TODO(execution-engine)` 标记。
 - **TODO（原型清理）**：评估并清理 `wt-media-cloud/web/example/proto/publishing-design` 下其余已转正上线的历史孵化原型（内容生产原型已退场）。
 - **小红书平台发布、指标与互动适配**（基于已落地的 `platforms/xhs/` 自治包完成真机联调与全链路开放）。
 - **运营工具媒体工具箱扩展**（图片库/视频库压缩、裁切等专题规划）。

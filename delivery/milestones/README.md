@@ -6,7 +6,7 @@
 
 ## 当前在途阶段
 
-当前无在途 L2 Milestone（`M-platform-runtime` 与 `M-oss-storage` 均已随 PR 合入四仓 `main` 并完成看板退场；常规 L1 迭代直接以单文件 `delivery/active/<CHG>/change.md` 推进并登记在 [`delivery/LEDGER.md`](../LEDGER.md)）。
+- [`M-works-interaction-v1.md`](M-works-interaction-v1.md)（`IN_PROGRESS`）：作品管理 + 互动任务第 1 批（`CHG-20261223-001 ~ 007`）。
 
 ## Milestone 维护与退场铁律
 

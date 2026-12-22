@@ -12,7 +12,7 @@
 | --- | --- |
 | Cloud API | Cloud `config/app.toml` 和发布模板 `config_online/app.toml` 的 `server.http_addr` 配置回环监听。用服务 PID 核对绑定，再从该地址检查 `/healthz` 与 `/api/v1/health`。线上另查站点转发和业务授权。 |
 | Cloud Web 与 Desktop 开发前端 | 在 Cloud `web/` 分别运行 `npm run dev` 和 `npm run dev:desktop`。两者的回环监听和 `/api` 代理分别归 `web/vite.config.js`、`web/vite.config.desktop.js`。按 Vite 输出访问，Desktop 的 `src-tauri/tauri.conf.json` 中 `build.devUrl` 应匹配桌面服务。 |
-| Cloud 原型 | 从 Workspace 根执行 `python3 scripts/wt.py dev example`，按输出打开工作台菜单。Cloud `web/vite.config.example.js` 定义独立开发及预览监听，`web/example/preview.mjs` 限定本地文档挂载并拒绝 `/api`。原型操作使用模拟数据。 |
+| Cloud 公共组件活画廊与原型预览 | 从 Workspace 根执行 `python3 scripts/wt.py dev example`，按输出打开公共组件活画廊（`/example/common/`）。Cloud `web/vite.config.example.js` 定义独立开发及预览监听，`web/example/preview.mjs` 限定本地文档挂载并拒绝 `/api`。画廊直接运行正式 `src/shared/ui/` 并使用模拟数据。 |
 | 独立 Local Agent | Agent `config/agent.toml` 中 `local_api.host/port` 默认绑定回环。`src/wt_media_agent/runtime/config.py` 处理覆盖，`bootstrap/local.py` 使用有效配置启动。按本机隔离要求检查独立进程的监听、`/healthz` 和受保护操作的身份与权限。 |
 | Desktop 受管 Sidecar | Desktop `src-tauri/src/config.rs` 按构建环境选端口并校验回环 host。`src-tauri/src/sidecar/mod.rs` 传递实际地址和本次 token。核对桌面实例、子进程监听、就绪报告与受控桥的鉴权结果。Sidecar 仅向本机开放，诊断记录不含 token。 |
 | BitBrowser | Agent `config/agent.toml` 的 `bitbrowser.api_url` 及其环境覆盖指定客户端连接目标。本地接法使用回环。检查 BitBrowser 自身的本机 API 设置和进程监听，再用 Agent 状态确认连接。仅能访问探针时，局域网暴露情况待核实。 |

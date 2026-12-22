@@ -1,6 +1,6 @@
 # 社媒账号：数据、接口与本机执行
 
-产品规则见[第三章 §3.3](../../product/modules/prd-01-account.md#33-社媒账号管理)，交互评审见[社媒账号场景](https://github.com/piqiu96/wt-media-cloud/blob/main/web/example/README.md#社媒账号)。原账号方案尚未上线时，已确认以一套日常维护、人工登录识别和 Cookie 接入流程替代旧开户方案。该取舍限于账号业务；共享窗口、代理和本机执行继续按 [窗口和代理执行](../architecture/arch-system.md#窗口和代理执行) 复用。本文定义目标设计，实施及验收状态归 Delivery。正式 OpenAPI、Schema 和 DTO 由提供方维护。
+产品规则见[第三章 §3.3](../../product/modules/prd-01-account.md#33-社媒账号管理)，页面实现以 Cloud `web/src/modules/accounts/` 正式页面为准。共享窗口、代理和本机执行继续按 [窗口和代理执行](../architecture/arch-system.md#窗口和代理执行) 复用。本文定义目标设计，实施及验收状态归 Delivery。正式 OpenAPI、Schema 和 DTO 由提供方维护。
 
 ## 1. 数据归属与四张领域表
 
@@ -14,7 +14,7 @@
 | --- | --- | --- |
 | media_accounts | 保留现有账号、归属、身份、窗口、启停、备注与登录字段；移除重复异常状态与 duplicate_of_account_id 外键/列；新增 last_check_status/message/identity、check_operation_id/started_at/profile_id；保留 original_cookie、active_cookie、cookie_status、cookie_updated_at；新增 before_cookie、cookie_update | user_id+platform+platform_account_id 为非唯一查询索引；保留唯一 browser_profile_id+platform（未绑定为 NULL），以及归属/窗口外键、原有查询索引 |
 | media_account_categories | media_account_id、category_id | 复合主键；同账号多选属于同一 type，关联归属用户可用的已启用类目 |
-| media_account_tags | media_account_id、tag_name、created_at | 复合主键；不建全局标签字典 |
+| media_account_tags | media_account_id、tag_name、created_at | 复合主键；支持账号列表批量打标/去标，不建全局标签字典 |
 | media_account_import_batches | id、user_id、request_key、platform、content_json、revision、created_at、updated_at | id 自增主键；唯一 user_id+request_key；user_id+created_at 索引 |
 
 主键/关联 ID 沿用 BIGINT UNSIGNED 和现有 API ID 表达。request_key/操作编号使用 VARCHAR(64)，platform/状态使用 VARCHAR(32)，说明 VARCHAR(500)，时间 DATETIME(6)。content_json、cookie_update、检查观测为 JSON；revision 为非空 BIGINT UNSIGNED，初始 0。Cookie 字段使用 LONGTEXT，原始输入保留原格式，实时读回和写前值存完整 Cookie 对象的 JSON 文本。
@@ -121,7 +121,8 @@ Cloud 开始操作时保存目标的非秘密快照并预留额度。明确结�
 | PATCH /media-accounts/:id | category_ids/tags/remark，或独立 enabled 请求；未传不改、空数组清空；不接受手填身份/登录结论 |
 | PATCH / DELETE /media-accounts/:id/profile | 绑定/解绑本人窗口，校验同平台占用；只改关联，不写或清 Cookie |
 | POST /media-accounts/:id/check | 返回 operation_id/browser_profile_id/bit_profile_id/platform/expected_platform_account_id |
-| POST /media-accounts/:id/check/result | operation_id、execution_status(completed/failed)、平台观测与 check_items/message；同 UID 刷新（其他窗口同 UID 仅提示），异 UID 保存对照，失败保留旧结论 |
+| POST /media-accounts/:id/check/result | operation_id、execution_status(completed/failed)、平台观测与 check_items/message；同 UID 刷新（其他窗口同 UID 仅提示），异 UID 保存对照，失败保留旧结论；检查结论恢复为 `normal` 时同步清除互动可恢复熔断 `fuse_type`（`account_banned` 不清）并恢复 `account_sync_state`，不自动重跑已失败任务 |
+| POST /media-accounts/batch-tags；POST /media-accounts/:id/mark-restricted | 列表勾选批量打标/去标；封停/禁言账号一键标为 `platform_login_status='restricted'`（建任务选号与 Claim 均自动排除） |
 | GET /media-accounts/:id/credentials | 最初输入、当前确认值与更新时间；无值为空，不触发本机读写 |
 | POST /media-accounts/:id/cookie-updates | request_key、当前更新编号 expected_operation_id（初次可空）、input_cookie；原子校验目标并保存 cookie_update，返回本次编号与目标 |
 | PUT /media-accounts/:id/cookie-updates/:operation_id/snapshot | 目标平台写前值及实际占用；保存 before_cookie 和必要指纹后返回 can_apply=true 与本次编号 |

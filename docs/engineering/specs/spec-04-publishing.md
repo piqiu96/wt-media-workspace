@@ -146,7 +146,7 @@ UNIQUE (platform, executing_account_uid)
 
 - 每次 Agent 领取创建一条 `publication_attempt`（`attempt_no` 递增，`input_snapshot_json` 冻结本次输入不可改，含 `steps_json`、`logs`、`evidence_json` 与 `report_seq` 防过期报文覆盖）。
 - 状态仅描述执行过程，共 **3 态**：`running / completed / interrupted`。
-- **实际 Profile 排他记录**：以 `(bitbrowser_owner, profile_id)` 唯一标识物理浏览器窗口，**由发布任务、公开核验及[互动任务](spec-06-interaction.md#3-评论同步与本机-profile-互斥执行)共同争用**。无超时自动释放，必须凭原持有人安全关窗证据结算释放（或在任务所属运营确认 `uncertain → failed` 且确认现场关闭后释放）。
+- **实际 Profile 排他记录**：以 `(bitbrowser_owner, profile_id)` 唯一标识物理浏览器窗口，**由发布任务、公开核验及[互动任务](spec-06-interaction.md#33-租约崩溃回收与-profile-互斥)共同争用**。占用窗口的记录（`window_slot>0`）无超时自动释放，必须凭原持有人安全关窗证据结算释放（或在任务所属运营确认 `uncertain → failed` 且确认现场关闭后释放）；互动 R1 不开窗的记录（`window_slot=0`）随互动明细租约过期由清扫任务释放。
 - **结构化 KV 系统日志（Cloud + Agent 双端）**：日志统一采用结构化 KV 格式，必带 `ts`、`level`、`src(cloud|agent)`、`event`、`task_id`、`attempt_id`、`platform`、`uid`、`profile_id`、`stage`、`code`、`logid`、`duration_ms`、`http`、`platform_code`、`site`；覆盖 `claim.skipped`（含阻塞码）、`cloud.report`、下载/上传分片耗时、窗口启停、平台原始返回码与核验结果，严禁输出 Cookie、Token、代理密码或私有鉴权串。任务详情页在「发布进度」卡片标题行右侧提供唯一的「查看发布日志」入口。
 
 ---

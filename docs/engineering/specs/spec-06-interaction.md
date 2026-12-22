@@ -2,148 +2,252 @@
 
 # 互动管理工程设计
 
-本文定义互动管理（`评论管理` 与 `互动任务`）的跨端架构、核心表模型、评论同步调度、本机 Profile 互斥队列与作品状态回写机制。产品规则见 [PRD 第八章：互动管理](../../product/modules/prd-06-interaction.md)；相邻模块见 [发布管理工程设计](spec-04-publishing.md)、[作品管理工程设计](spec-05-works.md)。
+本文定义互动管理的执行架构、调度与防重机制、Cloud ↔ Agent 协议语义和并发锁序。业务规则见 [PRD 第八章：互动管理](../../product/modules/prd-06-interaction.md)；相邻模块见 [发布管理工程设计](spec-04-publishing.md)、[作品管理工程设计](spec-05-works.md)。完整字段、索引与接口格式以 Cloud migration 和 OpenAPI 为准。
 
 ---
 
-## 1. 模块边界与跨端架构
-
-互动管理在 Cloud 侧独立落地为 `internal/modules/interaction/`（共用前端归 `web/src/modules/interaction/`），采用**「云端集中拟稿与队列编排 + 本机 Agent 异步浏览器执行」**模式，**V1 优先覆盖百度（百家号）与 B 站，小红书预留适配位**。
+## 1. 执行架构
 
 ```mermaid
 flowchart LR
-    UI["共用 Vue<br/>(评论管理 / 互动任务 / 作品速览弹窗)"] --> INT["Cloud interaction Service"]
-    INT --> DB[("MySQL<br/>work_comment / interaction_task / item / comment_template")]
-    INT -->|"事务内回写置顶/未读投影"| WORK["Cloud work Service"]
-    INT --> AI["文案模型客户端<br/>(AI 回复草稿)"]
-    AGENT["Local Agent<br/>(Playwright)"] -->|"Claim / Report (共用 Profile 排他锁)"| INT
-    AGENT --> B["BitBrowser 账号 Profile"]
+    subgraph Cloud["Cloud：裁判 + 排队"]
+        CR["建任务：查重 + 生成明细"] --> Q[("明细队列")]
+        AS[("账号执行状态")]
+        Q --> CL["Claim：挑 1 条能执行的"]
+        AS --> CL
+        RP["Report：落结果 / 更新账号状态 / 推进置顶"] --> Q
+        RP --> AS
+        J["后台任务：租约清扫 / 主单汇总 / 熔断清队 / 过期清扫"] -.-> Q
+    end
+    subgraph Agent["本机 Agent：执行者"]
+        P["并发池：百度 5 路 + B站 5 路"] --> W["写前登记 → R1 直连 API → 当场核对"]
+        W -. "Cookie 失效" .-> R3["无头 R3 刷新会话"]
+    end
+    CL -- "派单 + 租约" --> P
+    W -- "结果 / 续租" --> RP
 ```
 
-核心解耦边界：
-- **与 `publish` 完全松耦合**：不在 `publication_task` 或 `publication_batch` 中增加互动字段；首评/补发评论仅在作品确认公开（`work` 落库）后由人工入口或后续可选规则触发；
-- **单向更新 `work` 投影**：评论同步或互动任务完成后，`interaction` Service 调用 `work` Service 的投影更新接口维护 `comment_count / unread_comment_count / has_pinned_comment / pinned_comment_summary`，不直接写 `work` 表；
-- **合规边界**：任务动作限定在 `first_comment / supplement_comment / reply / pin / unpin / delete` 及**仅限作品原发布账号本人单次执行**的 `like / favorite`（服务端强校验 `media_account_id == work.media_account_id`）；不建设多账号协同批量刷赞、刷收藏或刷投币等自动化能力。
+- **执行路线**：全动作以 **R1**（本机直连 API + 账号独立代理 + 会话缓存）为主；Cookie 失效时用**无头 R3** 刷新会话。自动执行全程不弹有头窗口。
+- **执行账号**：评论、点赞、收藏由**执行账号**（运营本人账号）执行；置顶、作者回复、作者删评由**作品作者号**执行。
+- **单向投影**：interaction 只通过 work Service 投影接口更新作品评论数、置顶摘要和互动计数，不直写 `work` 表。
+- **沿用的现网机制**：建任务 `request_key` 幂等、领取回执表 `interaction_claim_request`、上报 `report_hash` 去重、`step_results` 按步回执（已完成步骤的 comment_id 不可改）。
 
 ---
 
-## 2. 核心数据模型
+## 2. 核心数据模型（只列承载机制的关键列）
 
-遵循统一建表约定（自增 `BIGINT UNSIGNED` 主键、对外十进制字符串、UTC `DATETIME(6)`、`revision` 乐观锁）。
+| 表 | 关键列 | 不变量 |
+| :-- | :-- | :-- |
+| **`interaction_account_state`**（新） | `exec_media_account_id`（主键）、`lease_item_id`、`lease_until`、`next_available_at`、`fuse_type`、`fused_at` | 每个参与执行的账号有且仅有一行，建任务时 `INSERT IGNORE`；`lease_item_id` 非空表示该号正在执行 |
+| **`interaction_task`** | `task_kind`（`batch_task / single_op`）、`status`、`is_paused`、`summary_dirty`、各状态计数列 | 计数列在汇总时由 `GROUP BY` 结果直接写入，不做 `+1` 累加；类目快照写入 `interaction_task_category` 供列表权限查询 |
+| **`interaction_task_item`** | 冗余的 `operator_id / platform / priority`、`exec_media_account_id`、`item_kind`（`action_set / pin`）、`depends_on_item_id`、`target_comment_id`、`action_mask`、`comment_count`、`status`、`sub_reason`、`failure_type`、`lease_token`、`lease_until`、`retry_generation`、`not_before`、`verify_after`、`cooldown_until`、`deadline_at`、`comment_refunded` | 领单只查这一张表加账号状态表，不关联主单；`sub_reason` 取值：`waiting_parent / waiting_audit / verifying / needs_decision / already_pinned_skip` |
+| **`work_comment`** | `commenter_media_account_id`、`author_platform_uid`、`audit_status`（`auditing / approved / rejected`） | 同一 `platform_comment_id` 只能绑定一条互动明细 |
+| **`comment_template`** | 单表 1 行 = 1 个模板组，`content` 按行拆条 | 建任务时把选中的那一条文案**快照**进明细，之后改模板不影响已建任务 |
+| **`media_accounts`** | `platform_extra_json`（百度 `uk`、B 站默认收藏夹 ID） | 并发写入只能用 `JSON_SET` 原子更新 |
 
-### 2.1 评论归档表：`work_comment`（瘦表 + `extra_json`）
+**索引要求**（具体定义以 migration 为准）：必须覆盖以下 6 类查询，且都不能全表扫描：
+1. 按 `operator + platform + 状态 + 优先级` 领单；
+2. 按任务分状态汇总；
+3. 按「作品 + 执行账号」查重；
+4. 按作品查置顶明细；
+5. 按依赖关系或目标评论做联动；
+6. 按租约 / 核对时间清扫。
 
-为了同时满足「评论管理跨作品分页/未回复筛选」与「表结构简洁」，仅将筛选排序必备字段独立成列，各平台非筛选杂项（头像、评论点赞数、楼中楼父 ID、平台原始元数据等）统一收进单个 `extra_json` 列：
+---
 
-| 关键字段 | 类型 / 说明 |
-| :--- | :--- |
-| `id`, `team_id`, `operator_id`, `work_id`, `media_account_id` | 主键与归属关联 |
-| `platform`, `platform_comment_id` | `UNIQUE(platform, platform_comment_id)` 防重复同步 |
-| `author_name`, `content`, `commented_at` | 评论人昵称、评论正文与平台评论时间 |
-| `reply_status` | `unreplied`（未回复）/ `replied`（已回复）/ `ignored`（已忽略） |
-| `is_pinned`, `is_deleted` | 是否为该作品当前置顶评论、是否已删除 |
-| `extra_json` | `JSON NULL`，存放平台差异字段（头像、点赞数、父评论 ID、原始信息等，不参与筛选索引） |
-| `synced_at`, `created_at`, `updated_at` | 最近同步与审计时间 |
+## 3. 调度与执行机制
 
-索引：`UNIQUE(platform, platform_comment_id)`；`(work_id, is_pinned DESC, commented_at DESC)` 供「评论速览弹窗」与按作品筛选；`(team_id, reply_status, commented_at DESC)` 供「评论管理」默认未回复排序。
+### 3.1 Claim 选单规则
 
-### 2.2 互动任务主表与明细行：`interaction_task` & `interaction_task_item`
+> **一句话**：按优先级挑 1 条 queued 明细，前提是它的执行账号此刻「不忙、间隔已过、没熔断」，任务没暂停，置顶的前置评论已完成。
 
-采用**「主任务单 + 明细行」**结构：无论是单条回复还是勾选 10 条评论「批量回复 / 批量置顶 / 批量删除」，在任务列表都只呈现 **1 行任务**（防止批量操作刷屏），明细行支持**有序组合动作与按步断点重试**。
-
-#### 主任务单：`interaction_task`
-
-| 关键字段 | 类型 / 说明 |
-| :--- | :--- |
-| `id`, `team_id`, `operator_id`, `platform`, `name` | 主键、团队、执行人（本机执行归属单人）、平台与任务名称 |
-| `interval_seconds` | `INT UNSIGNED NOT NULL DEFAULT 10`，作品间默认冷却间隔（可在新增配置时按需调整） |
-| `step_interval_seconds` | `INT UNSIGNED NOT NULL DEFAULT 3`，单条明细内动作步间默认固定间隔秒数（可在单条互动流中覆写） |
-| `total_count`, `completed_count`, `failed_count` | 明细总数、成功数、失败数（列表直观展示 `8/10` 进度） |
-| `status` | `pending`（待执行）/ `queued`（排队中）/ `running`（执行中）/ `awaiting_human`（等待人工）/ `completed`（已完成）/ `partial_completed`（部分完成）/ `failed`（执行失败）/ `cancelled`（已取消） |
-| `request_key`, `revision`, `started_at`, `finished_at` | 幂等防重、乐观锁与起止时间 |
-
-#### 任务明细行：`interaction_task_item`
-
-| 关键字段 | 类型 / 说明 |
-| :--- | :--- |
-| `id`, `task_id`, `item_order` | 主键、所属主任务单与执行顺序 |
-| `work_id`, `target_comment_id` | 目标作品 ID（必填，用于索引与作品投影更新）；关联原评论 ID（可空，仅用于快速检索某评论是否有在途任务；具体步骤依赖仍以 `actions_json` 为准） |
-| `media_account_id`, `platform_account_uid` | 执行账号与真实平台 UID；**不静态存 `browser_profile_id`**，防止待执行期间账号换绑窗口导致失效（由 Agent 领取执行时动态读取当前绑定 Profile 并冻结入执行记录） |
-| `actions_json` | `JSON NOT NULL`，**结构化有序步骤数组** `[{step, action, params?}]`（替代外层孤立 `content` 列）：无参数动作（如 `like`、`favorite`）省略 `params`；有依赖数据的动作自带 `params`（如评论正文 `content`、已有评论 `target_comment_id`，或显式引用前置步骤产出的评论 ID `target_from_step: <step>`，保存时校验 `target_from_step < 当前 step` 且该步产出评论 ID）。其中 `like`、`favorite` 服务端强制校验 `media_account_id == work.media_account_id` |
-| `step_results_json` | `JSON NOT NULL`，按 `step` 一一对应记录每步真实回执（如第 1 步发评论成功记下 `platform_comment_id`；若第 2 步置顶失败，**重试时自动跳过已完成步骤，仅重跑失败步，严防重复发评论**） |
-| `status`, `attempt_count`, `failure_code`, `failure_message` | 明细级状态（支持对单条失败明细单独重试或放弃） |
-
-`actions_json` 与 `step_results_json` 结构示例：
-
-```json
-// 例 1：发首评 → 作者本人点赞 → 置顶第 1 步发出的首评（即使中间隔了 like 也能精准指向 step 1）
-// actions_json:
-[
-  { "step": 1, "action": "first_comment", "params": { "content": "大家最喜欢哪个 Boss？评论区聊聊！" } },
-  { "step": 2, "action": "like" },
-  { "step": 3, "action": "pin",           "params": { "target_from_step": 1 } }
-]
-
-// step_results_json（若第 3 步置顶超时失败，重试时跳过已完成的 step 1、2，直接取 step 1 的 77889900 重跑 step 3）：
-[
-  { "step": 1, "status": "completed", "platform_comment_id": "77889900", "finished_at": "2026-12-08T05:30:00Z" },
-  { "step": 2, "status": "completed", "finished_at": "2026-12-08T05:30:03Z" },
-  { "step": 3, "status": "failed",    "error_code": "timeout", "error_message": "置顶按钮响应超时" }
-]
-
-// 例 2：回复粉丝评论 + 置顶该评论
-// actions_json:
-[
-  { "step": 1, "action": "reply", "params": { "target_comment_id": "90012", "content": "游戏名叫《XX》，简介里有攻略～" } },
-  { "step": 2, "action": "pin",   "params": { "target_comment_id": "90012" } }
-]
+```mermaid
+flowchart TD
+    A["Agent 来领单"] --> V{"protocol = interaction.v2?"}
+    V -- 否 --> E0["返回空（旧客户端）"]
+    V -- 是 --> S["一条 SQL 选单：<br/>① queued 且 not_before 已到，或 uncertain(verifying) 且 verify_after 已到<br/>② 账号状态：lease 为空 / next_available_at 已到 / fuse_type 为空<br/>③ 任务未暂停；sub_reason ≠ waiting_parent<br/>ORDER BY priority, not_before, id<br/>FOR UPDATE SKIP LOCKED LIMIT 1"]
+    S -- 无 --> E1["返回空"]
+    S -- 有 --> K{"置顶明细?"}
+    K -- 是 --> LW["锁作品行，确认无其他 running 置顶"]
+    LW -- 有冲突 --> E1
+    LW -- 无 --> R
+    K -- 否 --> R["占 profile（R1：window_slot=0）"]
+    R --> U["账号状态写 lease；明细 → running 并写 lease_until；<br/>主单用条件 UPDATE 转 running（最后执行）"]
+    U --> OK["派单：queued 的派 mode=execute，uncertain 的派 mode=verify"]
 ```
 
-### 2.3 评论模板表：`comment_template`（团队公共 + 个人私有）
+- **优先级**：单条操作为 1，批量任务为 2。发稿不走互动队列，它的优先权靠 profile 互斥加「有发稿在等就不派互动」来保证。
+- **禁止**：在一个事务里循环锁多个候选；锁主单行；领不到时批量推后明细。
 
-| 关键字段 | 类型 / 说明 |
-| :--- | :--- |
-| `id`, `team_id`, `scope`, `owner_id` | `scope` 为 `team`（团队公共，由高级运营/管理员维护，全团队只读选用）或 `personal`（个人私有，归 `owner_id` 本人维护与可见） |
-| `platform`, `category_id`, `template_type` | `platform` 可空/空串表示全平台通用，`category_id=0` 表示通用（仅作快捷筛选，不做强匹配拦截）；`template_type` 为 `reply`（快捷回复）或 `first_comment`（首评引导） |
-| `title`, `content`, `enabled`, `revision` | 模板短标题、话术正文、启停状态与乐观锁 |
+### 3.2 账号执行状态：同号互斥、间隔与熔断
 
-索引：`(team_id, scope, owner_id, category_id, enabled)`；支持通过「复制」接口将一条团队公共评论模板克隆为当前用户的 `scope='personal'` 私有模板做个性化微调。
+```mermaid
+stateDiagram-v2
+    [*] --> 空闲
+    空闲 --> 执行中: Claim
+    执行中 --> 冷却中: Report（写 next_available_at）
+    执行中 --> 冷却中: 租约过期被清扫
+    冷却中 --> 空闲: 间隔到点
+    执行中 --> 熔断: 上报账号可恢复 / 不可恢复失败
+    熔断 --> 空闲: 统一账号弹窗检查通过（account_banned 不解除）
+```
+
+- **熔断清队（异步）**：Report 事务里只写 `fuse_type`。后台任务按 `task_id` 升序，把该号的 queued 明细转为 failed，并标记 `summary_dirty`。**每批处理前重新读取 `fuse_type`**，已经解除熔断就停手。
+- **解除熔断**：只清空 `fuse_type`，不自动重跑已失败的明细。
+
+### 3.3 租约、崩溃回收与 profile 互斥
+
+```mermaid
+flowchart LR
+    C["Claim：lease_until = now + 租约时长"] --> H["running 上报即续租"]
+    H --> D["Report 结束：释放账号 lease 与 profile"]
+    C -. "Agent 崩溃 / 断网" .-> X["清扫任务：lease_until 已过"]
+    X --> X1["明细 → uncertain(verifying)，verify_after = now<br/>释放 profile 与账号 lease，标 summary_dirty"]
+```
+
+- **过期不回 queued**：租约过期的 running 明细**一律转 uncertain**，因为无法知道写请求是否已经发出。
+- **R1 与发稿互斥**：`publication_profile_use` 允许 `kind='interaction' AND window_slot=0`。按 profile 的唯一约束覆盖 `window_slot>0 OR kind='interaction'`，窗口槽唯一约束只覆盖 `window_slot>0`。效果是 R1 不占发稿窗口槽，但同一个 profile 仍与发稿严格互斥。
+- **R3 刷新占槽**：R3 无头刷新时，**升级同一条** profile_use 的 `window_slot`，刷新完降回 0，不另插新行。
+
+### 3.4 写请求结果不明的防重
+
+```mermaid
+sequenceDiagram
+    participant W as Agent
+    participant DB as 本机 SQLite
+    participant P as 平台
+    participant C as Cloud
+    W->>DB: 写前登记 intent(step, started_at)
+    W->>P: 写请求（零底层重试）
+    alt 正常返回
+        W->>C: running / completed + comment_id
+    else 断连
+        W->>W: 等待核对间隔
+        W->>P: 用发评号查自可见评论
+        alt 唯一命中
+            W->>C: completed + comment_id
+        else 0 条或多条命中
+            W->>C: uncertain(needs_decision)
+        end
+    end
+    Note over C: 租约过期 → uncertain(verifying) → 派 mode=verify（只读，只能回报「查到」或「转人工」）
+    Note over W,C: 人工重试：冷静期后 retry_generation + 1；Agent 只有看到代数增大才重新执行
+```
+
+- **核对匹配条件**：同时满足以下四条才算命中。
+  - 发评号 uid 一致；
+  - 内容完全一致；
+  - `ctime ≥ intent 开始时间 − 时钟偏差`；
+  - comment_id 不在本系统已知集合里。
+- **Cloud 侧兜底**：Report 时强校验 comment_id 唯一绑定，同一条评论不能被两条明细认领。
+
+### 3.5 置顶推进
+
+```mermaid
+flowchart LR
+    A["父评论明细"] -- 成功 --> B["同事务：写入目标评论<br/>sub_reason: waiting_parent → waiting_audit<br/>not_before = 首探延迟，deadline_at = 过审时限"]
+    A -- 失败 --> F1["置顶 → failed（评论未成功）"]
+    B --> C["Claim：锁作品行，确认无 running 置顶"]
+    C --> D{"Agent 只读探测"}
+    D -- "已有置顶，且未勾选替换" --> T["already_pinned → terminated(already_pinned_skip)"]
+    D -- "已过审（或替换模式）" --> E["执行置顶 → completed"]
+    D -- 仍在审 --> G["still_auditing → not_before 按阶梯延后"]
+    G --> C
+    G -- "超过 deadline_at" --> F2["failed（等待过审超时）"]
+```
+
+- **替换模式**：置顶明细带 `replace_existing=true` 时，探测到已有置顶也照常执行置顶，不回报 `already_pinned`。
+- **父评论重试的级联**：父评论被人工重试时，置顶恢复为 `waiting_parent`；人工确认成功但缺少 comment_id 时，置顶转 terminated。
+- **主单已终止**：即使父评论之后完成，也不再推进置顶。
+- **探测不占写间隔**：探测是只读请求，不占同号写间隔；同一作者号的多个作品可以合并批量探测。
+
+### 3.6 主单汇总与人工操作边界
+
+**汇总方式**：本任务的 Report 在同一事务里直接汇总；跨任务的影响只给对方打 `summary_dirty`，由后台任务按 id 升序重算。汇总按 `GROUP BY status, item_kind, sub_reason` 计数，再套用下表。
+
+| 优先级 | 汇总条件 | 主单状态 |
+| :---: | :-- | :-- |
+| 1 | 尚未执行 | `pending` |
+| 2 | `is_paused=1`，且有 queued / running / 核对中 | `paused` |
+| 3 | 有 running 或核对中，或（有 queued 且已有完结或待人工） | `running` |
+| 4 | 全部 queued | `queued` |
+| 5 | 动作集全部 completed，置顶 ∈ {completed, already_pinned_skip} | `completed` |
+| 6 | 全部 terminated 且 0 成功 | `terminated` |
+| 7 | 有成功，且有 failed / 待人工 / 非跳过类 terminated | `partial_completed` |
+| 8 | 0 成功，且有 failed 或待人工 | `failed` |
+
+分组含义：**完结** = completed / failed / terminated；**待人工** = uncertain(needs_decision)；**核对中** = uncertain(verifying)。任务因重试重新执行时，清空 `finished_at`。
+
+| 操作 | 作用范围 | 不碰的明细 |
+| :-- | :-- | :-- |
+| 终止任务 / 过期清扫 | pending、queued（过期清扫额外排除 `waiting_parent`、`waiting_audit`） | running、uncertain |
+| 终止剩余未决 | failed、uncertain(needs_decision) | running、uncertain(verifying) |
+| 撤销排队（单条） | 单条 queued | 其他 |
+| 重试 | failed、uncertain(needs_decision)（需过冷静期），`retry_generation + 1` | 其他 |
+
+所有批量 UPDATE 都必须带状态条件。
+
+### 3.7 生成期防重与评论计数
+
+- **建任务加锁**：建任务时按 id 升序锁作品行（`SELECT … FOR UPDATE`），在锁内用 `action_mask`、`comment_count` 查重并校验评论上限。
+- **评论计数口径**：成功 + 排队中的评论明细，减去 `comment_refunded=1` 的明细。
+- **返还规则**：只有本系统删评成功时，才给原评论明细打 `comment_refunded=1`。同步发现评论消失，不触发返还，也不触发删评联动。
+
+### 3.8 全局加锁顺序
+
+```mermaid
+flowchart LR
+    L1["明细"] --> L2["账号状态"] --> L3["作品"] --> L4["评论"] --> L5["profile_use"] --> L6["主单（最后）"]
+```
+
+所有事务都按这个顺序拿锁。Claim 用 `SKIP LOCKED` 拿明细和账号状态，不会等待。跨任务联动只改对方明细，不锁对方主单。
 
 ---
 
-## 3. 评论同步与本机 Profile 互斥执行
+## 4. Cloud ↔ Agent 协议 v2（字段语义）
 
-### 3.1 评论同步策略（Local Agent 驱动）
+| 方向 | 字段 / 状态 | 语义 |
+| :-- | :-- | :-- |
+| Claim 请求 | `protocol: "interaction.v2"` | 版本门禁，缺失则返回空 |
+| Claim 响应 | `mode` | `execute`：执行动作集；`verify`：只读核对，禁止发任何写请求 |
+| | `retry_generation` | 人工重试代数；Agent 只有看到它增大，才丢弃本地 uncertain 记录 |
+| | `lease_until`、`exec_media_account_id`、`target_platform_comment_id`、`replace_existing` | 租约截止、执行账号、置顶目标评论、是否替换已有置顶 |
+| Report | `running` | 进度上报，同时续租 |
+| | `failure_type` | `account_recoverable / account_banned / work_unavailable / local_env / network_transient` |
+| | `still_auditing` | 置顶目标仍在审核；Cloud 映射为 queued，并按阶梯延后 `not_before` |
+| | `already_pinned` | 作品已有置顶；Cloud 映射为 terminated(already_pinned_skip) |
 
-- **自动同步范围**：Cloud Scheduler 扫描满足以下任一条件且负责人在线的作品生成拉取任务，由本机 Agent 领取执行（离线顺延，不建云端无头爬虫）：
-  1. 发布 `7 天内` 的新公开作品（周期与作品指标采集错峰，如每 `2~6h` 拉取一次）；
-  2. 带有 `viral`（爆款）或 `watch`（重点关注）标签的作品（延长至 `14 天`）。
-- **按需手动拉取**：运营在「评论管理」点击「拉取评论」时，为当前筛选目标写入即时同步请求。
-- **幂等入库与投影全量重算**：同步结果按 `(platform, platform_comment_id)` Upsert 进 `work_comment`，同一事务内调用 `work` Service **按平台最新真实状态全量重算** `comment_count / unread_comment_count / has_pinned_comment / pinned_comment_summary`（若原置顶评论在平台已被删除或取消置顶，旧评论 `is_pinned` 置 `0`，作品表同步置 `has_pinned_comment=0` 且清空 `pinned_comment_summary=''`）。
-
-### 3.2 与发布任务共用本机 Profile 互斥锁与同窗口会话复用
-
-- **动态读取 Profile 与物理窗口排他**：Agent 领取待执行明细时，Cloud 实时读取 `media_account_id` 当前绑定的 `browser_profile_id` 并冻结进本次执行记录，同时与 `publication_task` **争用同一份 `(bitbrowser_owner, profile_id)` 物理 Profile 排他记录**；Agent 本机同步加同一把 Profile 锁，严禁同一窗口同时跑发布和发评论。
-- **同账号窗口会话复用**：同一任务单（或连续排队）中若有多条明细属于同一个物理 Profile，Agent **复用已打开的同一个 BitBrowser 窗口按 `interval_seconds` 依次执行完再关窗**，避免批量回复 10 条时反复开关 10 次浏览器。
-- **优先级策略**：同一 Profile 同时存在待领取发布任务与互动任务（或评论同步）时，**优先放行发布任务**，避免互动任务阻塞正常发稿。
-- **按步断点防重与结果回写**：每条明细按 `actions_json` 顺序执行，每完成一步立即记录 `step_results_json`（如发评论返回 `platform_comment_id`）；点击发送后超时/断网严禁静默重发，重试时跳过已完成步骤仅跑失败步。全部明细收尾后，主任务按 `completed_count` 与 `total_count` 自动收敛为 `completed`、`partial_completed` 或 `failed`，并事务内更新 `work_comment` 及 `work` 投影字段。
+已退役：开窗授权 `open`、`scene_closed`、同窗交接（`next / successor`）、`awaiting_human`。
 
 ---
 
-## 4. 关键接口契约与权限红线
+## 5. Agent 执行护栏
 
-### 4.1 核心路径意图（省略 `/api/v1`）
+- **并发与日志**：按平台分池，百度 5 路、B 站 5 路；领取日志**按并发槽隔离**，一条记录卡住不影响其他槽。
+- **写请求零重试**：只读和预查请求允许退避重试；写请求断连一律走 §3.4 的核对流程。
+- **本机问题先判断**：先判断是不是本机问题（断网、大面积代理故障）。是的话只在本机停止领取并上报 Agent 状态，**不再上报账号类失败**，避免误熔断一批账号。
+- **比特浏览器限流**：本机 54345 接口全局限流，所有模块共用一个令牌桶；按 profile 缓存请求环境，改代理时清缓存。
+- **平台行为约束**：
 
-| 域 | 接口 | 核心语义 |
-| :--- | :--- | :--- |
-| **评论管理** | `GET /comment`、`POST /comment/sync`、`POST /comment/batch-action`、`POST /comment/{id}/ai-draft` | 标准筛选列表（支持 `work_id` 直达）；单条或批量勾选回复/置顶/取消置顶/删除均生成一条 `interaction_task`（含对应 `items`）异步入队，Info Toast 提示 `任务已提交` |
-| **作品速览弹窗** | `GET /work/{id}/comment-preview` | 只读返回当前置顶评论 + 最新 5~10 条评论摘要，供作品列表/详情轻量弹窗消费 |
-| **互动任务** | `GET/POST /interaction-task`、`GET/PUT /{id}`、`POST /{id}/{start,cancel}`、`POST /{id}/items/{item_id}/{retry,abandon}` | 新增首评/补发或批量任务、编辑配置、执行/取消，以及详情内对单条失败明细按步重试或放弃 |
-| **评论模板** | `GET/POST /comment-template`、`PUT/DELETE /{id}`、`POST /{id}/copy-to-personal` | 维护团队公共（高级运营/管理员）与个人私有评论模板，支持将公共模板一键复制为个人私有模板 |
-| **Cloud ↔ Agent** | `POST /cloud-agent/interaction-task/claim`、`/{id}/items/{item_id}/report`、`POST /cloud-agent/comment-sync/claim`、`/{id}/report` | 领取时动态查账号当前 Profile 并争用共用排他锁；支持同 Profile 连续明细复用窗口执行 |
+| 约束 | 百度 | B 站 |
+| :-- | :-- | :-- |
+| 执行置顶前读取当前置顶状态 | ✓ | ✓ |
+| 支持发评号查自可见评论（核对用） | ✓ | ✓（评论列表按时间排序） |
+| 点赞 / 收藏为非开关接口，执行前预查 | ✓ | ✓ |
+| 不可恢复的封停码 | — | `-102` → `account_banned` |
 
-### 4.2 权限与安全红线
+---
 
-- **普通运营**：仅可查看授权范围内评论，仅可使用**本人账号**新增、执行、重试或处理人工验证；
-- **高级运营**：可查看本团队授权范围内评论与任务进度，但对成员互动任务**禁止代执行、代重试或代操作本机窗口**；
-- **管理员（技术）**：仅保留全局只读查看与云端管理，前端隐藏本机执行入口，后端不签发互动执行 Agent 凭证。
+## 6. 技术配置默认值（影响正确性）
+
+| 配置 | 默认值 |
+| :-- | :-- |
+| Agent 并发 | 百度 5 + B 站 5 |
+| 明细租约时长 | 90s，running 上报即续租 |
+| 租约清扫周期 | 30s |
+| 主单汇总 / 熔断清队周期 | 1~2s |
+| 同号写间隔 | 百度 5~8s；B 站 8~10s（待补测定死） |
+| 断连核对等待 | 5s |
+| 置顶首探延迟 / 探测阶梯 / 过审时限 | +10s / 15s → 30s → 60s → 120s / 15 分钟 |
+| 时钟偏差容忍 | 30s |
+| 人工重试冷静期、任务有效期、每人排队上限 | 待 CHG-3 定值 |
